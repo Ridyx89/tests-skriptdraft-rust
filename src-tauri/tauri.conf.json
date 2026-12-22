@@ -4,5 +4,5 @@
   "identifier": "fr.joshua.skript",
   "build": { "beforeDevCommand": "npm run dev", "devUrl": "http://localhost:5173", "beforeBuildCommand": "npm run build", "frontendDist": "../dist" },
   "app": { "withGlobalTauri": true, "windows": [], "security": { "csp": null } },
-  "bundle": { "active": true, "targets": ["nsis"], "icon": ["icons/icon.png", "icons/icon.ico"] }
+  "bundle": { "active": true, "targets": ["nsis"], "fileAssociations": [{ "ext": ["skdt", "cahier"], "name": "Cours Skript Draft" }], "icon": ["icons/icon.png", "icons/icon.ico"] }
 }

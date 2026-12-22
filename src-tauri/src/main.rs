@@ -1,8 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-mod account; mod account_commands; mod classeurs; mod courses; mod library; mod listing; mod mirror; mod settings; mod storage; mod templates; mod update;
+mod ai; mod account; mod account_commands; mod export; mod files; mod fonts; mod history; mod import; mod capture; mod classeurs; mod courses; mod library; mod listing; mod mirror; mod settings; mod storage; mod templates; mod update;
 
 use serde_json::{json, Map, Value};
-use std::{collections::HashSet, path::PathBuf, time::SystemTime};
+use std::{path::PathBuf, time::SystemTime};
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
 type R<T> = Result<T, String>;
@@ -111,15 +111,15 @@ fn set_folder_meta(app: AppHandle, p: String, patch: Option<Map<String, Value>>)
 }
 
 #[tauri::command]
-fn read_file(app: AppHandle, state: State<courses::Courses>, p: String) -> R<Value> {
+fn read_file(app: AppHandle, state: State<courses::Courses>, external: State<files::External>, p: String) -> R<Value> {
     let e = env(&app)?;
-    state.read(&courses::assert_allowed(&p, &e.root, &HashSet::new())?)
+    state.read(&courses::assert_allowed(&p, &e.root, &external.0.lock().unwrap())?)
 }
 
 #[tauri::command]
-fn write_file(app: AppHandle, state: State<courses::Courses>, p: String, data: Value) -> R<bool> {
+fn write_file(app: AppHandle, state: State<courses::Courses>, external: State<files::External>, p: String, data: Value) -> R<bool> {
     let e = env(&app)?;
-    let file = courses::assert_allowed(&p, &e.root, &HashSet::new())?;
+    let file = courses::assert_allowed(&p, &e.root, &external.0.lock().unwrap())?;
     let b = settings::get(&e.data.join("settings.json"))["backups"].clone();
     let num = |v: &Value| v.as_u64().or_else(|| v.as_str()?.parse().ok());
     let keep = num(&b["keep"]).filter(|k| [1, 3, 5, 10].contains(k)).unwrap_or(3) as usize;
@@ -166,15 +166,236 @@ fn app_info(app: AppHandle) -> R<Value> {
         "root": e.root, "userData": e.data, "portable": false, "packaged": !cfg!(debug_assertions), "exeDir": exe.parent() }))
 }
 
+#[tauri::command]
+async fn close_ready(app: AppHandle, window: tauri::WebviewWindow) -> R<()> {
+    // dernière copie de sécurité, sans retarder la fermeture de plus de 4 s
+    if let Ok(e) = env(&app) {
+        if !e.fallback {
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = mirror::sync_to_safe(&e.storage, &e.safe, &e.data.join("safe-copy.json"), &|p| { let _ = trash::delete(p); });
+                let _ = tx.send(());
+            });
+            let _ = rx.recv_timeout(std::time::Duration::from_secs(4));
+        }
+    }
+    window.destroy().map_err(text)
+}
+
+fn course(app: &AppHandle, external: &files::External, p: &str) -> R<PathBuf> {
+    courses::assert_allowed(p, &env(app)?.root, &external.0.lock().unwrap())
+}
+#[tauri::command]
+fn find_backups(app: AppHandle, external: State<files::External>, p: String) -> R<Vec<Value>> { Ok(history::backups(&course(&app, &external, &p)?)) }
+#[tauri::command]
+fn restore_backup(app: AppHandle, external: State<files::External>, p: String, backup: String) -> R<bool> {
+    history::restore(&course(&app, &external, &p)?, backup.as_ref())?;
+    mirror_later(&env(&app)?); Ok(true)
+}
+#[tauri::command]
+fn backup_file(app: AppHandle, external: State<files::External>, p: String, tag: Option<String>) -> R<PathBuf> {
+    history::backup(&course(&app, &external, &p)?, tag.as_deref().unwrap_or(""))
+}
+
+fn guards(app: &AppHandle) -> R<Vec<PathBuf>> {
+    let mut g: Vec<PathBuf> = ["LOCALAPPDATA", "PROGRAMDATA"].iter().filter_map(std::env::var_os).map(PathBuf::from).collect();
+    g.extend([app.path().home_dir().map_err(text)?, app.path().data_dir().map_err(text)?]);
+    Ok(g)
+}
+
+#[tauri::command]
+async fn storage_choose(app: AppHandle) -> R<Option<Value>> {
+    use tauri_plugin_dialog::DialogExt;
+    let e = env(&app)?;
+    let picked = app.dialog().file().set_title("Choisir le dossier où enregistrer les cours").set_directory(&e.storage).blocking_pick_folder();
+    let Some(d) = picked else { return Ok(None) };
+    let d = d.into_path().map_err(text)?;
+    Ok(Some(if storage::is_unsafe(&d, &guards(&app)?) {
+        json!({ "dir": d.join("Skript Draft"), "adjusted": true, "picked": d })
+    } else { json!({ "dir": d, "adjusted": false }) }))
+}
+
+/// Copie sans rien écraser ; un élément illisible est ignoré.
+fn copy_missing(from: &std::path::Path, to: &std::path::Path, depth: u8) {
+    if depth > 40 { return; }
+    let Ok(entries) = std::fs::read_dir(from) else { return };
+    let _ = std::fs::create_dir_all(to);
+    for x in entries.flatten() {
+        let (s, d) = (x.path(), to.join(x.file_name()));
+        match x.file_type() {
+            Ok(t) if t.is_dir() => copy_missing(&s, &d, depth + 1),
+            Ok(t) if t.is_file() && !d.exists() => { let _ = std::fs::copy(s, d); }
+            _ => {}
+        }
+    }
+}
+
+#[tauri::command]
+async fn storage_set(app: AppHandle, dir: Option<String>, copy: Option<bool>) -> R<Value> {
+    let e = env(&app)?;
+    let guards = guards(&app)?;
+    let to = dir.filter(|d| !d.is_empty()).map(|d| {
+        let d = PathBuf::from(d);
+        if storage::is_unsafe(&d, &guards) { d.join("Skript Draft") } else { d }
+    });
+    if to.as_deref().is_some_and(|t| storage::is_unsafe(t, &guards)) {
+        return Err("Ce dossier est trop large : choisis un sous-dossier dédié, par exemple « Cours ».".into());
+    }
+    let target = to.clone().unwrap_or_else(|| e.default.clone());
+    if target == e.storage { return storage_info(app); }
+    if target.starts_with(&e.storage) || e.storage.starts_with(&target) { return Err("Le nouveau dossier ne peut pas être dans l'ancien (ni l'inverse).".into()); }
+    let probe = target.join(".test-ecriture");
+    std::fs::create_dir_all(&target).and_then(|_| std::fs::write(&probe, "")).map_err(|_| "Impossible d'écrire dans ce dossier.".to_string())?;
+    let _ = std::fs::remove_file(probe);
+    if copy == Some(true) && e.storage.exists() { copy_missing(&e.storage, &target, 0); }
+    let mut lib = e.lib.clone();
+    lib["storageDir"] = json!(to);
+    classeurs::write(&e.data.join("library.json"), &lib).map_err(text)?;
+    std::fs::create_dir_all(env(&app)?.root).map_err(text)?;
+    storage_info(app)
+}
+
+#[tauri::command]
+fn storage_open(app: AppHandle) -> R<()> {
+    let program = if cfg!(windows) { "explorer" } else { "xdg-open" };
+    std::process::Command::new(program).arg(env(&app)?.storage).spawn().map(|_| ()).map_err(text)
+}
+
+#[tauri::command]
+fn sync_info(app: AppHandle) -> R<Value> {
+    let dir = env(&app)?.root;
+    let low = dir.to_string_lossy().to_lowercase().replace('\\', "/");
+    let mut provider = "";
+    for part in low.split('/') {
+        for (prefix, name) in [("onedrive", "OneDrive"), ("dropbox", "Dropbox"), ("nextcloud", "Nextcloud"), ("icloud", "iCloud"), ("mega", "MEGA"), ("pcloud", "pCloud")] {
+            if part.starts_with(prefix) { provider = name; }
+        }
+        if ["google drive", "googledrive", "mon drive", "my drive"].contains(&part) { provider = "Google Drive"; }
+    }
+    let network = low.starts_with("//");
+    Ok(json!({ "dir": dir, "provider": provider, "network": network, "synced": !provider.is_empty() || network }))
+}
+
+/// Cours passé en argument au lancement (double-clic), renvoyé une seule fois.
+#[tauri::command]
+fn pending_open(external: State<files::External>) -> Option<String> {
+    static TAKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if TAKEN.swap(true, std::sync::atomic::Ordering::SeqCst) { return None; }
+    let path = std::env::args().skip(1).find(|a| {
+        let l = a.to_lowercase();
+        (l.ends_with(".skdt") || l.ends_with(".cahier")) && std::path::Path::new(a).is_file()
+    })?;
+    external.0.lock().unwrap().insert(PathBuf::from(&path));
+    Some(path)
+}
+
+fn launch(arg: impl AsRef<std::ffi::OsStr>) -> R<()> {
+    let program = if cfg!(windows) { "explorer" } else { "xdg-open" };
+    std::process::Command::new(program).arg(arg).spawn().map(|_| ()).map_err(text)
+}
+
+#[tauri::command]
+fn set_active(app: AppHandle, id: String) -> R<bool> {
+    let e = env(&app)?;
+    let mut lib = e.lib.clone();
+    if !lib["classeurs"].as_array().is_some_and(|a| a.iter().any(|c| c["id"] == id.as_str())) { return Err("Classeur introuvable".into()); }
+    lib["active"] = json!(id);
+    classeurs::write(&e.data.join("library.json"), &lib).map_err(text)?;
+    std::fs::create_dir_all(env(&app)?.root).map_err(text)?;
+    Ok(true)
+}
+#[tauri::command]
+fn create_classeur(app: AppHandle, name: Option<String>, color: Option<String>) -> R<String> {
+    let e = env(&app)?;
+    classeurs::create(&e.data.join("library.json"), &e.storage, &library::safe_name(name.as_deref().unwrap_or("")), color.as_deref().unwrap_or(""))
+}
+#[tauri::command]
+fn update_classeur(app: AppHandle, id: String, patch: Option<Value>) -> R<bool> {
+    let p = patch.unwrap_or_default();
+    let name = p["name"].as_str().map(library::safe_name);
+    classeurs::update(&env(&app)?.data.join("library.json"), &id, name.as_deref(), p["color"].as_str())?;
+    Ok(true)
+}
+#[tauri::command]
+fn delete_classeur(app: AppHandle, id: String) -> R<bool> {
+    let e = env(&app)?;
+    classeurs::delete(&e.data.join("library.json"), &e.storage, &id, |d| listing::trash_item(d, &e.storage, &courses::stamp(SystemTime::now())[..19]).map(|_| ()))?;
+    mirror_later(&e); Ok(true)
+}
+
+/// Montre un élément dans l'explorateur.
+#[tauri::command]
+fn reveal(app: AppHandle, p: Option<String>) -> R<()> {
+    let target = match p { Some(p) => PathBuf::from(p), None => env(&app)?.root };
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        return std::process::Command::new("explorer").raw_arg(format!("/select,\"{}\"", target.display())).spawn().map(|_| ()).map_err(text);
+    }
+    #[cfg(not(windows))]
+    launch(target.parent().unwrap_or(&target))
+}
+
+/// "root" : le classeur ; "settings" : le dossier des réglages.
+#[tauri::command]
+fn open_path(app: AppHandle, what: String) -> R<()> {
+    let e = env(&app)?;
+    launch(if what == "settings" { e.data } else { e.root })
+}
+
+#[tauri::command]
+fn open_external(url: String) -> R<()> {
+    let ok = ["https://", "http://", "mailto:"].iter().any(|s| url.starts_with(s));
+    if ok { launch(url) } else { Ok(()) }
+}
+
+#[tauri::command]
+fn fullscreen(window: tauri::WebviewWindow) -> R<()> {
+    let on = window.is_fullscreen().map_err(text)?;
+    window.set_fullscreen(!on).map_err(text)
+}
+
 fn main() {
     tauri::Builder::default()
+        // une seule fenêtre : un second lancement ouvre son cours dans la première
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            let Some(w) = app.get_webview_window("main") else { return };
+            let _ = w.unminimize();
+            let _ = w.set_focus();
+            let found = argv.iter().skip(1).map(|a| std::path::Path::new(&cwd).join(a)).find(|p| {
+                let l = p.to_string_lossy().to_lowercase();
+                (l.ends_with(".skdt") || l.ends_with(".cahier")) && p.is_file()
+            });
+            if let Some(p) = found {
+                app.state::<files::External>().0.lock().unwrap().insert(p.clone());
+                let _ = w.eval(&format!("window.__skriptOpen?.({})", json!(p)));
+            }
+        }))
+        .plugin(tauri_plugin_dialog::init())
         .manage(courses::Courses::default())
+        .manage(files::External::default())
+        .manage(import::ImportRoot::default())
+        .manage(capture::Capture::default())
         .invoke_handler(tauri::generate_handler![list_library, create_folder, create_chapter, rename, move_path, set_order, trash_path, set_folder_meta,
-            read_file, write_file, get_settings, set_settings, templates_list, template_read, template_save, template_delete, app_info, storage_info, update::check_update, update::open_download,
+            read_file, write_file, get_settings, set_settings, templates_list, template_read, template_save, template_delete, app_info, storage_info, import::import_pick, import::import_check, import::import_end, import::pick_background, set_active, create_classeur, update_classeur, delete_classeur, reveal, open_path, open_external, fullscreen, capture::capture_region, capture::capture_image, capture::capture_done, ai::ai_has_key, ai::ai_set_key, ai::ai_chat, ai::ai_models, pending_open, fonts::fonts_list, fonts::fonts_pick, fonts::fonts_read, fonts::fonts_remove, fonts::spell_dict, storage_choose, storage_set, storage_open, sync_info, find_backups, restore_backup, backup_file, files::save_dialog, files::read_importable, files::open_dialog, close_ready, update::check_update, export::export_pdf, export::print_page, update::open_download,
             account_commands::account_login, account_commands::account_refresh, account_commands::account_email, account_commands::account_logout])
+        .on_window_event(|window, event| {
+            if window.label() == "capture" {
+                // fenêtre fermée sans sélection : on libère l'appel en attente
+                if let tauri::WindowEvent::Destroyed = event { window.state::<capture::Capture>().done.lock().unwrap().take(); }
+                return;
+            }
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                // comme Electron : on laisse l'interface enregistrer, avec 6 s au maximum
+                api.prevent_close();
+                if let Some(w) = window.app_handle().get_webview_window(window.label()) { let _ = w.eval("window.__skriptMenu?.('before-close')"); }
+                let w = window.clone();
+                std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_secs(6)); let _ = w.destroy(); });
+            }
+        })
         .setup(|app| {
             WebviewWindowBuilder::new(app, "main", WebviewUrl::default()).title("Skript Draft").inner_size(1280.0, 800.0)
-                .initialization_script(include_str!("bridge.js")).build()?;
+                .initialization_script(include_str!("bridge.js")).disable_drag_drop_handler().build()?;
             Ok(())
         })
         .run(tauri::generate_context!())

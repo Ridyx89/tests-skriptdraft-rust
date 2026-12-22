@@ -11,3 +11,12 @@ tauri = { version = "2", features = [] }
 serde_json = { version = "1", features = ["preserve_order"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 trash = "5"
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+base64 = "0.22"
+keyring = { version = "3", features = ["windows-native"] }
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.38"
+windows-core = "0.61"
+xcap = "0.7"
