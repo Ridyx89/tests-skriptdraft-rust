@@ -1,0 +1,154 @@
+{
+  "name": "skript-draft",
+  "version": "1.5.0",
+  "description": "Skript Draft - mon cahier numérique",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "vite build && electron .",
+    "dist": "vite build && electron-builder --win nsis portable"
+  },
+  "keywords": [],
+  "author": "Joshua",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@fontsource/architects-daughter": "^5.0.0",
+    "@fontsource/atkinson-hyperlegible": "^5.0.0",
+    "@fontsource/caveat": "^5.0.0",
+    "@fontsource/comic-neue": "^5.0.0",
+    "@fontsource/covered-by-your-grace": "^5.0.0",
+    "@fontsource/dancing-script": "^5.0.0",
+    "@fontsource/fira-code": "^5.0.0",
+    "@fontsource/gaegu": "^5.0.0",
+    "@fontsource/gochi-hand": "^5.0.0",
+    "@fontsource/handlee": "^5.0.0",
+    "@fontsource/homemade-apple": "^5.0.0",
+    "@fontsource/indie-flower": "^5.0.0",
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/just-another-hand": "^5.0.0",
+    "@fontsource/kalam": "^5.3.0",
+    "@fontsource/lexend": "^5.0.0",
+    "@fontsource/lora": "^5.3.0",
+    "@fontsource/merriweather": "^5.0.0",
+    "@fontsource/nunito": "^5.0.0",
+    "@fontsource/open-sans": "^5.0.0",
+    "@fontsource/patrick-hand": "^5.0.0",
+    "@fontsource/playfair-display": "^5.0.0",
+    "@fontsource/playpen-sans": "^5.0.0",
+    "@fontsource/reenie-beanie": "^5.0.0",
+    "@fontsource/roboto": "^5.0.0",
+    "@fontsource/schoolbell": "^5.0.0",
+    "@fontsource/shadows-into-light": "^5.0.0",
+    "@fontsource/short-stack": "^5.0.0",
+    "@fontsource/source-serif-4": "^5.0.0",
+    "@tiptap/core": "^3.32.0",
+    "@tiptap/extension-highlight": "^3.32.0",
+    "@tiptap/extension-image": "^3.32.0",
+    "@tiptap/extension-list": "^3.32.0",
+    "@tiptap/extension-mathematics": "^3.32.0",
+    "@tiptap/extension-subscript": "^3.32.0",
+    "@tiptap/extension-superscript": "^3.32.0",
+    "@tiptap/extension-table": "^3.32.0",
+    "@tiptap/extension-text-align": "^3.32.0",
+    "@tiptap/extension-text-style": "^3.32.0",
+    "@tiptap/extensions": "^3.32.0",
+    "@tiptap/pm": "^3.32.0",
+    "@tiptap/starter-kit": "^3.32.0",
+    "docx": "^9.11.0",
+    "electron": "^38.8.6",
+    "electron-builder": "^26.15.3",
+    "katex": "^0.18.10",
+    "lucide": "^1.58.0",
+    "mammoth": "^1.13.0",
+    "marked": "^18.1.1",
+    "mathml2omml": "^0.5.0",
+    "nspell": "^2.1.5",
+    "pdfjs-dist": "^5.4.0",
+    "turndown": "^7.2.4",
+    "turndown-plugin-gfm": "^1.0.2",
+    "vite": "^8.3.4"
+  },
+  "productName": "Skript Draft",
+  "private": true,
+  "build": {
+    "appId": "fr.joshua.skript",
+    "productName": "Skript Draft",
+    "copyright": "Joshua — Skript Draft",
+    "electronDist": "node_modules/electron/dist",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "fileAssociations": [
+      {
+        "ext": "skdt",
+        "name": "Cours Skript Draft",
+        "description": "Cours Skript Draft",
+        "icon": "build/icon.ico"
+      },
+      {
+        "ext": "cahier",
+        "name": "Ancien cours Skript Draft",
+        "description": "Ancien cours Skript Draft (converti en .skdt à l'ouverture)",
+        "icon": "build/icon.ico"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.ico",
+      "requestedExecutionLevel": "asInvoker",
+      "legalTrademarks": "Skript Draft",
+      "signAndEditExecutable": true,
+      "verifyUpdateCodeSignature": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Skript Draft",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "artifactName": "SkriptDraft-Setup-${version}.${ext}",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/installerSidebar.bmp",
+      "installerHeader": "build/installerHeader.bmp",
+      "include": "build/installer.nsh",
+      "language": "1036",
+      "installerLanguages": [
+        "fr_FR",
+        "en_US"
+      ],
+      "displayLanguageSelector": false,
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true,
+      "differentialPackage": false,
+      "installerHeaderIcon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "SkriptDraft-Portable-${version}.${ext}"
+    },
+    "publish": null,
+    "compression": "normal"
+  },
+  "allowScripts": {
+    "electron@38.8.6": true
+  },
+  "dependencies": {
+    "dictionary-en": ">=3.0.0",
+    "dictionary-es": ">=3.0.0",
+    "dictionary-fr": ">=3.0.0"
+  }
+}
