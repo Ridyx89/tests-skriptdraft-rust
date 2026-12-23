@@ -125,6 +125,8 @@ const DICT = {
 // [expression, anglais, espagnol] — chaque valeur est une chaîne avec $1, $2… ou une fonction (m, T) où T traduit un fragment.
 const PLUR = (n, one, many) => (n === '1' ? one : many);
 const PATTERNS = [
+  [/^Aucun titre dans ce chapitre\.$/, 'No heading in this chapter.', 'No hay títulos en este capítulo.'],
+  [/^Plan$/, 'Outline', 'Esquema'],
   [/^Supprimer ce chapitre \?$/, 'Delete this chapter?', '¿Eliminar este capítulo?'],
   [/^Supprimer ce dossier \?$/, 'Delete this folder?', '¿Eliminar esta carpeta?'],
   [/^« (.*) » sera envoyé à la corbeille de Windows \(tu pourras le récupérer\)\.$/, (m) => `“${m[1]}” will be moved to the Windows Recycle Bin (you can restore it).`, (m) => `«${m[1]}» se enviará a la Papelera de Windows (podrás recuperarlo).`],

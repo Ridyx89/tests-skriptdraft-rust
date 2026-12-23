@@ -13,6 +13,7 @@ pub async fn account_login(app: AppHandle, code: String) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn account_refresh(app: AppHandle) -> Result<(), String> {
+    let _turn = crate::sync::SESSION.lock().await;
     account::refresh(&dir(&app)?).await;
     Ok(())
 }

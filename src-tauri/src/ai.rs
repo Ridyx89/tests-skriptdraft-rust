@@ -78,3 +78,20 @@ pub async fn ai_models(app: AppHandle) -> Result<Vec<String>, String> {
     ids.sort();
     Ok(ids)
 }
+
+/// Dictée : Whisper chez Groq, avec la clé Groq de l'utilisateur quel que soit le service choisi.
+#[tauri::command]
+pub async fn ai_transcribe(audio: Vec<u8>, lang: String) -> Result<String, String> {
+    let key = key("groq").ok_or("La dictée demande une clé Groq (Paramètres > IA, service Groq).")?;
+    if audio.is_empty() || audio.len() > 24 * 1024 * 1024 { return Err("Enregistrement vide ou trop long".into()); }
+    let offline = |_| "Impossible de joindre Groq : vérifie ta connexion internet.".to_string();
+    let file = reqwest::multipart::Part::bytes(audio).file_name("dictee.webm").mime_str("audio/webm").map_err(offline)?;
+    let language = if ["fr", "en", "es"].contains(&lang.as_str()) { lang } else { "fr".into() };
+    let form = reqwest::multipart::Form::new().part("file", file).text("model", "whisper-large-v3-turbo").text("language", language);
+    let reply = reqwest::Client::new().post("https://api.groq.com/openai/v1/audio/transcriptions").bearer_auth(key)
+        .multipart(form).timeout(Duration::from_secs(120)).send().await.map_err(offline)?;
+    let ok = reply.status().is_success();
+    let data: Value = serde_json::from_slice(&reply.bytes().await.map_err(offline)?).unwrap_or(Value::Null);
+    if !ok { return Err(data["error"]["message"].as_str().unwrap_or("Transcription impossible").to_string()); }
+    Ok(data["text"].as_str().unwrap_or("").trim().to_string())
+}

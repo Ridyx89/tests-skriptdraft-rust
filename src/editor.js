@@ -22,6 +22,8 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { ListStyle, AutoLists, TabKey, Indent, BlockSpacing, Frame, CellBackground, Boxed, PageBreak, Drawing, SeyesImage } from './extensions.js';
 import { fontById } from './fonts.js';
 import { FindExtension } from './find.js';
+import { CodeHighlight } from './code-highlight.js';
+import './code-highlight.css';
 import { toast } from './modal.js';
 import { sanitizeItems, fixPositions, verifyRendered, markRuntime, GUARD_RUNTIME, guardStats } from './pagination-guard.js';
 import { MediaExtras, OUT_OF_FLOW } from './media-extras.js';
@@ -618,6 +620,7 @@ export function createEditor({ element, onUpdate, onSelection, onPages, onMathCl
   return new Editor({
     element,
     extensions: [
+      CodeHighlight,
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
         listItem: false,

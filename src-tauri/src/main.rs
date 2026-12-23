@@ -1,5 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-mod ai; mod account; mod account_commands; mod export; mod files; mod fonts; mod history; mod import; mod capture; mod classeurs; mod courses; mod library; mod listing; mod mirror; mod settings; mod storage; mod templates; mod update;
+mod ai; mod account; mod account_commands; mod export; mod files; mod fonts; mod history; mod import; mod bug; mod capture; mod classeurs; mod courses; mod library; mod listing; mod mirror; mod settings; mod storage; mod sync; mod templates; mod update;
 
 use serde_json::{json, Map, Value};
 use std::{path::PathBuf, time::SystemTime};
@@ -377,7 +377,7 @@ fn main() {
         .manage(import::ImportRoot::default())
         .manage(capture::Capture::default())
         .invoke_handler(tauri::generate_handler![list_library, create_folder, create_chapter, rename, move_path, set_order, trash_path, set_folder_meta,
-            read_file, write_file, get_settings, set_settings, templates_list, template_read, template_save, template_delete, app_info, storage_info, import::import_pick, import::import_check, import::import_end, import::pick_background, set_active, create_classeur, update_classeur, delete_classeur, reveal, open_path, open_external, fullscreen, capture::capture_region, capture::capture_image, capture::capture_done, ai::ai_has_key, ai::ai_set_key, ai::ai_chat, ai::ai_models, pending_open, fonts::fonts_list, fonts::fonts_pick, fonts::fonts_read, fonts::fonts_remove, fonts::spell_dict, storage_choose, storage_set, storage_open, sync_info, find_backups, restore_backup, backup_file, files::save_dialog, files::read_importable, files::open_dialog, close_ready, update::check_update, export::export_pdf, export::print_page, update::open_download,
+            read_file, write_file, get_settings, set_settings, templates_list, template_read, template_save, template_delete, app_info, storage_info, sync::sync_list, sync::sync_send, sync::sync_receive, sync::share_list, bug::send_bug, import::import_pick, import::import_check, import::import_end, import::pick_background, set_active, create_classeur, update_classeur, delete_classeur, reveal, open_path, open_external, fullscreen, capture::capture_region, capture::capture_image, capture::capture_done, ai::ai_has_key, ai::ai_set_key, ai::ai_chat, ai::ai_models, ai::ai_transcribe, pending_open, fonts::fonts_list, fonts::fonts_pick, fonts::fonts_read, fonts::fonts_remove, fonts::spell_dict, storage_choose, storage_set, storage_open, sync_info, find_backups, restore_backup, backup_file, files::save_dialog, files::read_importable, files::open_dialog, close_ready, update::check_update, export::export_pdf, export::print_page, update::open_download,
             account_commands::account_login, account_commands::account_refresh, account_commands::account_email, account_commands::account_logout])
         .on_window_event(|window, event| {
             if window.label() == "capture" {

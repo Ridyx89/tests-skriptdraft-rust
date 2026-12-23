@@ -55,6 +55,15 @@
     toggleFullscreen: () => call('fullscreen'),
     editExec: async (cmd) => { if (['cut', 'copy', 'paste', 'selectAll', 'undo', 'redo', 'pasteAndMatchStyle'].includes(cmd)) document.execCommand(cmd); },
     migrationStatus: async () => ({ needed: false }),
+    sendBug: (b) => call('send_bug', b),
+    accountLogin: (code) => call('account_login', { code }),
+    accountEmail: () => call('account_email'),
+    accountLogout: () => call('account_logout'),
+    syncList: () => call('sync_list'),
+    syncSend: (p, to) => call('sync_send', { p, to }),
+    shareList: (what) => call('share_list', { what }),
+    syncReceive: (id, name, shared) => call('sync_receive', { id, name, shared }),
+    aiTranscribe: (audio, lang) => call('ai_transcribe', { audio, lang }),
     getAppInfo: () => call('app_info'),
     storageInfo: () => call('storage_info'),
     pendingOpen: () => call('pending_open'),
@@ -102,6 +111,9 @@
     }, true);
   };
   // Le reste n'est pas encore porté : l'appel échoue avec un message clair.
+  // renouvelle la session au lancement, comme QuickDrop
+  // la session est renouvelée à la demande (sync) et ici au lancement
+  call('account_refresh').catch(() => {});
   window.seyes = new Proxy(api, {
     get: (t, k) => t[k] || (String(k).startsWith('on') ? () => {} : () => Promise.reject(new Error(`Pas encore porté : ${String(k)}`))),
   });

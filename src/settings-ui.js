@@ -637,6 +637,129 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
     );
   };
 
+  // Signalement direct au site (version Rust)
+  const bugReport = () => {
+    const title = h('input', { class: 'input', maxlength: 140, placeholder: 'Titre' });
+    const description = h('textarea', { class: 'input', rows: 5, maxlength: 4000, placeholder: 'Décris le problème' });
+    const contact = h('input', { class: 'input', maxlength: 200, placeholder: 'E-mail pour la réponse (facultatif)' });
+    const status = h('p', { class: 'set-note' }, 'La version, le système et le rapport de pagination (sans ton texte) sont joints.');
+    const send = h('button', { class: 'btn' }, 'Envoyer');
+    send.onclick = async () => {
+      send.disabled = true;
+      let report = '';
+      try {
+        // les chaînes libres sont retirées : seuls les codes, nombres et états restent
+        const raw = window.__paginationReport?.();
+        report = raw ? JSON.stringify(raw, (k, v) => (typeof v === 'string' && !/^[\w.:-]{0,24}$/.test(v) ? '…' : v)) : '';
+      } catch (_) {}
+      try {
+        status.textContent = await window.seyes.sendBug({ title: title.value, description: description.value, contact: contact.value, report });
+      } catch (e) {
+        status.textContent = e.message;
+        send.disabled = false;
+      }
+    };
+    return h('details', {}, h('summary', {}, 'Signaler un problème'), title, description, contact, status, send);
+  };
+
+  // Compte Skript Apps : connexion par code à 6 chiffres, comme QuickDrop (version Rust)
+  tabs.account = () => {
+    const box = h('div', { class: 'set-body' });
+    const note = h('p', { class: 'set-note' });
+    const render = async () => {
+      const email = await window.seyes.accountEmail();
+      if (email) {
+        const out = h('button', { class: 'btn' }, 'Se déconnecter');
+        out.onclick = async () => {
+          await window.seyes.accountLogout();
+          note.textContent = '';
+          render();
+        };
+        const list = h('div', {});
+        const run = async (button, action) => {
+          button.disabled = true;
+          note.textContent = 'Un instant…';
+          try {
+            note.textContent = await action();
+          } catch (e) {
+            note.textContent = e.message;
+          }
+          button.disabled = false;
+        };
+        const load = async () => {
+          const items = await window.seyes.syncList();
+          list.replaceChildren(...items.map((t) => {
+            const get = h('button', { class: 'btn' }, `Recevoir « ${t.name} »`);
+            get.onclick = () => run(get, async () => {
+              await window.seyes.syncReceive(t.id, t.name);
+              await (await import('./app/library.js')).refreshLibrary();
+              await load();
+              return 'Cours reçu dans le classeur actif.';
+            });
+            return get;
+          }));
+        };
+        const send = h('button', { class: 'btn' }, 'Envoyer le cours ouvert vers mes appareils');
+        send.onclick = () => run(send, async () => {
+          const { state } = await import('./app/core.js');
+          if (!state.path) return 'Ouvre d’abord un cours.';
+          await (await import('./app/document.js')).saveNow();
+          await window.seyes.syncSend(state.path);
+          await load();
+          return 'Envoyé. Reçois-le depuis ton autre appareil.';
+        });
+        const friend = h('select', { class: 'input' });
+        const share = h('button', { class: 'btn' }, 'Envoyer le cours ouvert à cet ami');
+        const inbox = h('div', {});
+        share.onclick = () => run(share, async () => {
+          const { state } = await import('./app/core.js');
+          if (!state.path) return 'Ouvre d’abord un cours.';
+          if (!friend.value) return 'Ajoute d’abord un ami sur le site.';
+          await (await import('./app/document.js')).saveNow();
+          await window.seyes.syncSend(state.path, friend.value);
+          return 'Cours envoyé à ton ami.';
+        });
+        const loadShared = async () => {
+          const friends = await window.seyes.shareList('friends');
+          friend.replaceChildren(...friends.map((f) => h('option', { value: f.id }, f.username)));
+          const received = await window.seyes.shareList('transfers');
+          inbox.replaceChildren(...received.map((t) => {
+            const get = h('button', { class: 'btn' }, `Recevoir « ${t.name} » de ${t.from}`);
+            get.onclick = () => run(get, async () => {
+              await window.seyes.syncReceive(t.id, t.name, true);
+              await (await import('./app/library.js')).refreshLibrary();
+              await loadShared();
+              return 'Cours reçu dans le classeur actif.';
+            });
+            return get;
+          }));
+        };
+        box.replaceChildren(h('p', {}, `Connecté : ${email}`), out, send, list, friend, share, inbox, note);
+        loadShared().catch((e) => (note.textContent = e.message));
+        load().catch((e) => (note.textContent = e.message));
+        return;
+      }
+      const open = h('button', { class: 'btn' }, 'Obtenir un code sur le site');
+      open.onclick = () => window.seyes.openExternal('https://web.skript-apps.workers.dev/connecter?app=skript-draft');
+      const code = h('input', { class: 'input', inputmode: 'numeric', maxlength: 6, placeholder: 'Code à 6 chiffres' });
+      const go = h('button', { class: 'btn' }, 'Se connecter');
+      go.onclick = async () => {
+        go.disabled = true;
+        note.textContent = '';
+        try {
+          await window.seyes.accountLogin(code.value);
+          render();
+        } catch (e) {
+          note.textContent = e.message;
+          go.disabled = false;
+        }
+      };
+      box.replaceChildren(h('p', { class: 'set-note' }, 'Connecte Skript Draft à ton compte Skript Apps.'), open, code, go, note);
+    };
+    render();
+    return box;
+  };
+
   tabs.about = () => {
     const curVer = appInfo.version || APP_VERSION;
     const isEn = s().language;
@@ -645,6 +768,7 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
     return h(
       'div',
       { class: 'set-body' },
+      window.__TAURI__ ? bugReport() : null,
       h(
         'div',
         { class: 'about-head' },
@@ -686,7 +810,7 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
     }
     return out;
   }
-  const TABS = [['general', 'Général', 'SlidersHorizontal'], ['appearance', 'Apparence', 'Palette'], ['editor', 'Éditeur', 'FileText'], ['page', 'Page et marges', 'PanelTop'], ['correct', 'Correction', 'SpellCheck'], ['revision', 'Révision et sauvegardes', 'RotateCcw'], ['storage', 'Stockage', 'HardDrive'], ['shortcuts', 'Raccourcis', 'Keyboard'], ['ia', 'IA', 'Sparkles'], ['about', 'À propos', 'Info']];
+  const TABS = [...(window.__TAURI__ ? [['account', 'Compte', 'CircleUser']] : []), ['general', 'Général', 'SlidersHorizontal'], ['appearance', 'Apparence', 'Palette'], ['editor', 'Éditeur', 'FileText'], ['page', 'Page et marges', 'PanelTop'], ['correct', 'Correction', 'SpellCheck'], ['revision', 'Révision et sauvegardes', 'RotateCcw'], ['storage', 'Stockage', 'HardDrive'], ['shortcuts', 'Raccourcis', 'Keyboard'], ['ia', 'IA', 'Sparkles'], ['about', 'À propos', 'Info']];
   const PREVIEW = new Set(['appearance', 'editor', 'page']);
   const SUB_TABS = ['general', 'appearance', 'editor', 'page', 'correct', 'revision', 'ia'];
   const nav = h('div', { class: 'set-nav' });
@@ -737,7 +861,7 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
     const wrap = h('div', { class: 'set-wrap set-results' });
     let total = 0;
     for (const [id, label, ic] of TABS) {
-      if (['shortcuts', 'about', 'storage'].includes(id)) continue;
+      if (['shortcuts', 'about', 'storage', 'account'].includes(id)) continue;
       let content;
       try {
         content = tabs[id]();

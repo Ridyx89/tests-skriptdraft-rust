@@ -1,0 +1,7 @@
+/* couleurs du code : feuille claire, puis sombre */
+.ProseMirror pre .hljs-comment, .ProseMirror pre .hljs-quote { color: #6a737d; font-style: italic; }
+.ProseMirror pre .hljs-keyword, .ProseMirror pre .hljs-selector-tag, .ProseMirror pre .hljs-literal { color: #8b2fc9; }
+.ProseMirror pre .hljs-string, .ProseMirror pre .hljs-regexp, .ProseMirror pre .hljs-attribute { color: #137333; }
+.ProseMirror pre .hljs-number, .ProseMirror pre .hljs-symbol, .ProseMirror pre .hljs-built_in, .ProseMirror pre .hljs-type { color: #b35900; }
+.ProseMirror pre .hljs-title, .ProseMirror pre .hljs-section, .ProseMirror pre .hljs-name { color: #1a56db; }
+.ProseMirror pre .hljs-variable, .ProseMirror pre .hljs-attr, .ProseMirror pre .hljs-meta { color: #a31545; }

@@ -55,3 +55,18 @@ pub async fn refresh(dir: &Path) {
     }
 }
 
+
+/// Renouvelle la session et renvoie le jeton d'accès.
+pub async fn access(dir: &Path) -> Result<String, String> {
+    let token = load(dir).map(|a| a["refresh_token"].clone()).ok_or("Connecte-toi d'abord")?;
+    match call("/api/app/refresh", json!({ "refresh_token": token })).await {
+        Ok(session) => {
+            save(dir, &session).map_err(|e| e.to_string())?;
+            session["access_token"].as_str().map(String::from).ok_or_else(|| "Session invalide".into())
+        }
+        Err((refused, message)) => {
+            if refused { logout(dir); }
+            Err(message)
+        }
+    }
+}

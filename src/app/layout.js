@@ -1,4 +1,6 @@
 import { saveAsTemplate } from './templates.js';
+import { setupOutline } from './outline.js';
+import { setupAudio } from './audio.js';
 import { APP_VERSION } from '../changelog.js';
 import { LOGO_SVG } from './logo.js';
 import { api, editor, state } from './core.js';
@@ -80,6 +82,9 @@ export function buildLayout() {
       h('button', { class: 'side-btn primary', onclick: () => newChapter() }, icon('FilePlus'), 'Nouveau chapitre'),
       h('button', { class: 'side-btn', onclick: () => importDocuments() }, icon('FileUp'), 'Importer un document'),
       h('button', { class: 'side-btn', onclick: () => api.openRoot() }, icon('FolderOpen'), 'Ouvrir le dossier du classeur'),
+      window.__TAURI__
+        ? h('button', { class: 'side-btn', onclick: async () => { await saveNow(); location.href = './classic.html'; } }, icon('Minimize2'), 'Mode simplifié')
+        : null,
       notifCenter.button,
       h('button', { class: 'side-btn', onclick: () => openSettingsUI() }, icon('Settings'), 'Paramètres')
     )
@@ -238,6 +243,8 @@ export function buildLayout() {
   scroller.style.flex = '1';
 
   app.append(sidebar, mainCol);
+  setupOutline(sidebar, editorEl);
+  setupAudio(statusbar);
 
   if (localStorage.getItem('seyes:sidebar') === '0') app.classList.add('no-sidebar');
 }
