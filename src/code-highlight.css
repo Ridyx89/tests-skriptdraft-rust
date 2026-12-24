@@ -5,3 +5,7 @@
 .ProseMirror pre .hljs-number, .ProseMirror pre .hljs-symbol, .ProseMirror pre .hljs-built_in, .ProseMirror pre .hljs-type { color: #b35900; }
 .ProseMirror pre .hljs-title, .ProseMirror pre .hljs-section, .ProseMirror pre .hljs-name { color: #1a56db; }
 .ProseMirror pre .hljs-variable, .ProseMirror pre .hljs-attr, .ProseMirror pre .hljs-meta { color: #a31545; }
+
+/* élément protégé */
+.ProseMirror [data-locked] { background-color: rgba(120, 120, 140, .09); box-shadow: inset 3px 0 0 #8b8ba7; }
+@media print { .ProseMirror [data-locked] { background-color: transparent; box-shadow: none; } }

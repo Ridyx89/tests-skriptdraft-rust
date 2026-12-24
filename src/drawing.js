@@ -1,3 +1,5 @@
+import { penSvg, simplify } from './stroke.js';
+import { createGuides } from './guides.js';
 import { h, openModal, promptModal } from './modal.js';
 import { icon } from './toolbar.js';
 import { sanitizeSvg } from './drawing-core.js';
@@ -46,7 +48,7 @@ export function shapeMarkup(s) {
   const id = `data-id="${s.id}"`;
   switch (s.type) {
     case 'pen':
-      return `<path ${id} d="${s.pts.map((p, i) => `${i ? 'L' : 'M'}${num(p[0])} ${num(p[1])}`).join(' ')}" fill="none" ${st}/>`;
+      return penSvg(s, id, st);
     case 'line':
       return `<line ${id} x1="${num(s.x1)}" y1="${num(s.y1)}" x2="${num(s.x2)}" y2="${num(s.y2)}" ${st}/>`;
     case 'arrow': {
@@ -242,6 +244,7 @@ export function openDrawing({ svg = '', w = 640, h: startH = 320, tool = 'pen', 
     stage.setAttribute('class', 'draw-stage');
     const foreign = svg && !shapes.length && sanitizeSvg(svg);
     const wrap = h('div', { class: 'draw-wrap' }, stage);
+    const guides = createGuides(() => render());
     const render = () => {
       stage.setAttribute('viewBox', `0 0 ${W} ${H}`);
       stage.style.width = `${W}px`;
@@ -265,6 +268,7 @@ export function openDrawing({ svg = '', w = 640, h: startH = 320, tool = 'pen', 
           }
         }
       }
+      guides.draw(stage);
     };
 
     const pt = (e) => {
@@ -283,6 +287,7 @@ export function openDrawing({ svg = '', w = 640, h: startH = 320, tool = 'pen', 
     stage.addEventListener('pointerdown', async (e) => {
       stage.setPointerCapture(e.pointerId);
       const [x, y] = pt(e);
+      if (guides.down(e, x, y)) return;
       const target = e.target.closest ? e.target.closest('[data-id]') : null;
       const hitId = target ? +target.getAttribute('data-id') : null;
       if (curTool === 'select' && e.target.classList && e.target.classList.contains('draw-handle')) {
@@ -313,7 +318,12 @@ export function openDrawing({ svg = '', w = 640, h: startH = 320, tool = 'pen', 
           render();
         }
       } else if (curTool === 'pen') {
-        cur = { ...base(), type: 'pen', fill: 'none', pts: [[x, y]], x1: x, y1: y, x2: x, y2: y };
+        const [sx, sy] = guides.snap(x, y);
+        cur = { ...base(), type: 'pen', fill: 'none', pts: [[sx, sy]], x1: sx, y1: sy, x2: sx, y2: sy };
+        if (guides.compass) {
+          guides.start(x, y);
+          cur.compass = true;
+        } else if (e.pointerType === 'pen') cur.pr = [e.pressure || 0.5];
         render();
       } else {
         cur = { ...base(), type: curTool, x1: x, y1: y, x2: x, y2: y };
@@ -323,6 +333,7 @@ export function openDrawing({ svg = '', w = 640, h: startH = 320, tool = 'pen', 
     });
     stage.addEventListener('pointermove', (e) => {
       const [x, y] = pt(e);
+      if (guides.move(x, y)) return;
       if (drag && drag.erase) {
         const el = document.elementFromPoint(e.clientX, e.clientY);
         const t = el && el.closest ? el.closest('[data-id]') : null;
@@ -348,9 +359,15 @@ export function openDrawing({ svg = '', w = 640, h: startH = 320, tool = 'pen', 
           render();
         }
       } else if (cur) {
-        if (cur.type === 'pen') {
+        if (cur.compass) {
+          cur.pts = guides.circle(x, y) || cur.pts;
+        } else if (cur.type === 'pen') {
+          const [px, py] = guides.snap(x, y);
           const last = cur.pts[cur.pts.length - 1];
-          if (Math.hypot(x - last[0], y - last[1]) > 1.5) cur.pts.push([x, y]);
+          if (Math.hypot(px - last[0], py - last[1]) > 1.5) {
+            cur.pts.push([px, py]);
+            cur.pr?.push(e.pressure || 0.5);
+          }
         } else {
           let nx = x, ny = y;
           if (e.shiftKey) {
@@ -381,6 +398,7 @@ export function openDrawing({ svg = '', w = 640, h: startH = 320, tool = 'pen', 
     });
     const end = async () => {
       drag = null;
+      guides.up();
       if (cur && cur.type === 'func') {
         const f = cur;
         cur = null;
@@ -394,6 +412,11 @@ export function openDrawing({ svg = '', w = 640, h: startH = 320, tool = 'pen', 
       if (cur) {
         const tiny = cur.type === 'pen' ? cur.pts.length < 2 : Math.hypot(cur.x2 - cur.x1, cur.y2 - cur.y1) < 3;
         if (!tiny) {
+          if (cur.type === 'pen' && !cur.compass) {
+            const kept = simplify(cur.pts);
+            if (cur.pr) cur.pr = kept.map((i) => cur.pr[i]);
+            cur.pts = kept.map((i) => cur.pts[i]);
+          }
           push();
           shapes.push(cur);
         }
@@ -416,6 +439,19 @@ export function openDrawing({ svg = '', w = 640, h: startH = 320, tool = 'pen', 
         render();
       });
       toolBtns[id] = b;
+      toolsRow.append(b);
+    }
+    for (const [kind, label] of [['ruler', 'Règle'], ['square', 'Équerre'], ['compass', 'Compas']]) {
+      const b = h('button', { class: 'tb-btn', type: 'button', style: 'width:auto; padding:0 8px;', title: label }, label);
+      b.addEventListener('click', () => {
+        guides.toggle(kind);
+        b.classList.toggle('active');
+        // l'équerre, la règle et le compas servent au crayon
+        curTool = 'pen';
+        selected = null;
+        syncTools();
+        render();
+      });
       toolsRow.append(b);
     }
     const syncTools = () => {

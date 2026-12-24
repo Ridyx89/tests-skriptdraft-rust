@@ -146,3 +146,99 @@
   window.addEventListener('DOMContentLoaded', check);
   window.addEventListener('online', check);
 })();
+
+// Chiffrement facultatif d'un cours : AES-256-GCM, clé dérivée du mot de passe (PBKDF2).
+(() => {
+  const api = window.seyes;
+  const rawRead = api.readFile;
+  const rawWrite = api.writeFile;
+  const keys = new Map(); // sel du fichier -> clé (reste valable si le cours est renommé)
+  let queue = Promise.resolve();
+  const serial = (job) => {
+    const done = queue.then(job);
+    queue = done.catch(() => {});
+    return done;
+  };
+  const b64 = (a) => { let s = ''; new Uint8Array(a).forEach((c) => (s += String.fromCharCode(c))); return btoa(s); };
+  const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+  async function derive(password, salt) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: bytes(salt), iterations: 600000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  function ask(message) {
+    return new Promise((resolve) => {
+      const box = document.createElement('dialog');
+      const label = document.createElement('p');
+      label.textContent = message;
+      const input = Object.assign(document.createElement('input'), { type: 'password', className: 'input' });
+      const ok = Object.assign(document.createElement('button'), { textContent: 'Valider', className: 'btn' });
+      const no = Object.assign(document.createElement('button'), { textContent: 'Annuler', className: 'btn' });
+      const close = (v) => { box.remove(); resolve(v); };
+      ok.onclick = () => close(input.value);
+      no.onclick = () => close(null);
+      input.onkeydown = (e) => e.key === 'Enter' && close(input.value);
+      box.oncancel = () => close(null);
+      box.append(label, input, ' ', ok, ' ', no);
+      document.body.append(box);
+      box.showModal();
+    });
+  }
+  async function seal(data, key, salt) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(data)));
+    // le « doc » visible évite qu'une autre version prenne le fichier pour un cours abîmé
+    const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Cours protégé par mot de passe.' }] }] };
+    return { app: 'Seyes', version: 2, title: data.title, page: data.page, doc, skdtEncrypted: { salt, iv: b64(iv), data: b64(sealed) } };
+  }
+  async function open(file) {
+    const { salt, iv, data } = file.skdtEncrypted;
+    let message = 'Mot de passe de ce cours :';
+    for (;;) {
+      let key = keys.get(salt);
+      if (!key) {
+        const password = await ask(message);
+        if (password === null) throw new Error('Mot de passe requis pour ouvrir ce cours');
+        key = await derive(password, salt);
+      }
+      try {
+        const clear = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(iv) }, key, bytes(data));
+        keys.set(salt, key);
+        return { data: JSON.parse(new TextDecoder().decode(clear)), key, salt };
+      } catch (_) {
+        keys.delete(salt);
+        message = 'Mot de passe incorrect, réessaie :';
+      }
+    }
+  }
+
+  api.readFile = async (p) => {
+    const file = await rawRead(p);
+    return file?.skdtEncrypted ? (await open(file)).data : file;
+  };
+  api.writeFile = (p, data) => serial(async () => {
+    const file = await rawRead(p).catch(() => null);
+    if (!file?.skdtEncrypted) return rawWrite(p, data);
+    const { key, salt } = await open(file);
+    return rawWrite(p, await seal(data, key, salt));
+  });
+  /** Ajoute, ou retire, le mot de passe d'un cours. Renvoie un message. */
+  api.togglePassword = (p) => serial(async () => {
+    const file = await rawRead(p);
+    if (file.skdtEncrypted) {
+      keys.delete(file.skdtEncrypted.salt); // on redemande le mot de passe avant de le retirer
+      await rawWrite(p, (await open(file)).data);
+      return 'Mot de passe retiré.';
+    }
+    const password = await ask('Nouveau mot de passe (8 caractères minimum). S’il est perdu, le cours est perdu :');
+    if (password === null) return '';
+    if (password.length < 8) throw new Error('8 caractères minimum');
+    if ((await ask('Confirme le mot de passe :')) !== password) throw new Error('Les deux mots de passe sont différents');
+    const salt = b64(crypto.getRandomValues(new Uint8Array(16)));
+    const key = await derive(password, salt);
+    await rawWrite(p, await seal(file, key, salt));
+    keys.set(salt, key);
+    await window.__TAURI__.core.invoke('purge_plain', { p });
+    return 'Cours chiffré. Les anciennes copies non chiffrées ont été supprimées.';
+  });
+})();

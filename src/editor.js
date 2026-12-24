@@ -23,6 +23,7 @@ import { ListStyle, AutoLists, TabKey, Indent, BlockSpacing, Frame, CellBackgrou
 import { fontById } from './fonts.js';
 import { FindExtension } from './find.js';
 import { CodeHighlight } from './code-highlight.js';
+import { Protect } from './protect.js';
 import './code-highlight.css';
 import { toast } from './modal.js';
 import { sanitizeItems, fixPositions, verifyRendered, markRuntime, GUARD_RUNTIME, guardStats } from './pagination-guard.js';
@@ -621,6 +622,7 @@ export function createEditor({ element, onUpdate, onSelection, onPages, onMathCl
     element,
     extensions: [
       CodeHighlight,
+      Protect,
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
         listItem: false,

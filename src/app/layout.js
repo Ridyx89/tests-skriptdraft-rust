@@ -82,8 +82,34 @@ export function buildLayout() {
       h('button', { class: 'side-btn primary', onclick: () => newChapter() }, icon('FilePlus'), 'Nouveau chapitre'),
       h('button', { class: 'side-btn', onclick: () => importDocuments() }, icon('FileUp'), 'Importer un document'),
       h('button', { class: 'side-btn', onclick: () => api.openRoot() }, icon('FolderOpen'), 'Ouvrir le dossier du classeur'),
+      h('button', { class: 'side-btn', onclick: async () => {
+        const { toast } = await import('../modal.js');
+        const { toggleProtection } = await import('../protect.js');
+        const { editor } = await import('./core.js');
+        toast(toggleProtection(editor, 'selection') ? 'Sélection protégée' : 'Sélection libérée');
+      } }, icon('Shield'), 'Protéger la sélection'),
+      h('button', { class: 'side-btn', onclick: async () => {
+        const { toast } = await import('../modal.js');
+        const { toggleProtection } = await import('../protect.js');
+        const { editor } = await import('./core.js');
+        toast(toggleProtection(editor, 'sheet') ? 'Feuille protégée' : 'Feuille libérée');
+      } }, icon('ShieldCheck'), 'Protéger la feuille'),
       window.__TAURI__
         ? h('button', { class: 'side-btn', onclick: async () => { await saveNow(); location.href = './classic.html'; } }, icon('Minimize2'), 'Mode simplifié')
+        : null,
+      window.__TAURI__
+        ? h('button', { class: 'side-btn', onclick: async () => {
+            const { state } = await import('./core.js');
+            const { toast } = await import('../modal.js');
+            if (!state.path) return toast('Ouvre d’abord un cours.', 'error');
+            try {
+              await saveNow();
+              const message = await window.seyes.togglePassword(state.path);
+              if (message) toast(message);
+            } catch (e) {
+              toast(e.message, 'error');
+            }
+          } }, icon('Lock'), 'Mot de passe du cours')
         : null,
       notifCenter.button,
       h('button', { class: 'side-btn', onclick: () => openSettingsUI() }, icon('Settings'), 'Paramètres')

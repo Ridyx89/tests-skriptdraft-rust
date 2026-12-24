@@ -122,7 +122,7 @@ fn write_file(app: AppHandle, state: State<courses::Courses>, external: State<fi
     let file = courses::assert_allowed(&p, &e.root, &external.0.lock().unwrap())?;
     let b = settings::get(&e.data.join("settings.json"))["backups"].clone();
     let num = |v: &Value| v.as_u64().or_else(|| v.as_str()?.parse().ok());
-    let keep = num(&b["keep"]).filter(|k| [1, 3, 5, 10].contains(k)).unwrap_or(3) as usize;
+    let keep = num(&b["keep"]).filter(|k| [1, 3, 5, 10, 100000].contains(k)).unwrap_or(3) as usize;
     let every = if b["every"] == "open" { None } else { Some(num(&b["every"]).filter(|m| [2, 5, 15].contains(m)).unwrap_or(5)) };
     state.write(&file, &data, &courses::BackupPrefs { keep, every })?;
     mirror_later(&e); Ok(true)
@@ -355,6 +355,27 @@ fn fullscreen(window: tauri::WebviewWindow) -> R<()> {
     window.set_fullscreen(!on).map_err(text)
 }
 
+/// Après chiffrement : supprime les copies en clair (.bak, .tmp, historique, copie de sécurité).
+#[tauri::command]
+fn purge_plain(app: AppHandle, external: State<files::External>, p: String) -> R<()> {
+    let e = env(&app)?;
+    let file = courses::assert_allowed(&p, &e.root, &external.0.lock().unwrap())?;
+    let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let dir = file.parent().ok_or("Chemin invalide")?;
+    for folder in [dir.to_path_buf(), dir.join(".historique")] {
+        for x in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            let n = x.file_name().to_string_lossy().into_owned();
+            if n.starts_with(&format!("{name}.")) && [".bak", ".tmp", ".version"].iter().any(|s| n.ends_with(s)) {
+                std::fs::remove_file(x.path()).map_err(text)?;
+            }
+        }
+    }
+    if !e.fallback {
+        if let Ok(rel) = file.strip_prefix(&e.storage) { std::fs::copy(&file, e.safe.join(rel)).ok(); }
+    }
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         // une seule fenêtre : un second lancement ouvre son cours dans la première
@@ -377,7 +398,7 @@ fn main() {
         .manage(import::ImportRoot::default())
         .manage(capture::Capture::default())
         .invoke_handler(tauri::generate_handler![list_library, create_folder, create_chapter, rename, move_path, set_order, trash_path, set_folder_meta,
-            read_file, write_file, get_settings, set_settings, templates_list, template_read, template_save, template_delete, app_info, storage_info, sync::sync_list, sync::sync_send, sync::sync_receive, sync::share_list, bug::send_bug, import::import_pick, import::import_check, import::import_end, import::pick_background, set_active, create_classeur, update_classeur, delete_classeur, reveal, open_path, open_external, fullscreen, capture::capture_region, capture::capture_image, capture::capture_done, ai::ai_has_key, ai::ai_set_key, ai::ai_chat, ai::ai_models, ai::ai_transcribe, pending_open, fonts::fonts_list, fonts::fonts_pick, fonts::fonts_read, fonts::fonts_remove, fonts::spell_dict, storage_choose, storage_set, storage_open, sync_info, find_backups, restore_backup, backup_file, files::save_dialog, files::read_importable, files::open_dialog, close_ready, update::check_update, export::export_pdf, export::print_page, update::open_download,
+            read_file, write_file, get_settings, set_settings, templates_list, template_read, template_save, template_delete, app_info, storage_info, purge_plain, sync::sync_list, sync::sync_send, sync::sync_receive, sync::share_list, bug::send_bug, import::import_pick, import::import_check, import::import_end, import::pick_background, set_active, create_classeur, update_classeur, delete_classeur, reveal, open_path, open_external, fullscreen, capture::capture_region, capture::capture_image, capture::capture_done, ai::ai_has_key, ai::ai_set_key, ai::ai_chat, ai::ai_models, ai::ai_transcribe, pending_open, fonts::fonts_list, fonts::fonts_pick, fonts::fonts_read, fonts::fonts_remove, fonts::spell_dict, storage_choose, storage_set, storage_open, sync_info, find_backups, restore_backup, backup_file, files::save_dialog, files::read_importable, files::open_dialog, close_ready, update::check_update, export::export_pdf, export::print_page, update::open_download,
             account_commands::account_login, account_commands::account_refresh, account_commands::account_email, account_commands::account_logout])
         .on_window_event(|window, event| {
             if window.label() == "capture" {
