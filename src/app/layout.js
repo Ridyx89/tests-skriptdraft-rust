@@ -1,6 +1,7 @@
 import { saveAsTemplate } from './templates.js';
 import { setupOutline } from './outline.js';
 import { setupAudio } from './audio.js';
+import '../password.js';
 import { APP_VERSION } from '../changelog.js';
 import { LOGO_SVG } from './logo.js';
 import { api, editor, state } from './core.js';
@@ -80,37 +81,16 @@ export function buildLayout() {
       'div',
       { class: 'side-footer' },
       h('button', { class: 'side-btn primary', onclick: () => newChapter() }, icon('FilePlus'), 'Nouveau chapitre'),
-      h('button', { class: 'side-btn', onclick: () => importDocuments() }, icon('FileUp'), 'Importer un document'),
-      h('button', { class: 'side-btn', onclick: () => api.openRoot() }, icon('FolderOpen'), 'Ouvrir le dossier du classeur'),
-      h('button', { class: 'side-btn', onclick: async () => {
-        const { toast } = await import('../modal.js');
-        const { toggleProtection } = await import('../protect.js');
-        const { editor } = await import('./core.js');
-        toast(toggleProtection(editor, 'selection') ? 'Sélection protégée' : 'Sélection libérée');
-      } }, icon('Shield'), 'Protéger la sélection'),
-      h('button', { class: 'side-btn', onclick: async () => {
-        const { toast } = await import('../modal.js');
-        const { toggleProtection } = await import('../protect.js');
-        const { editor } = await import('./core.js');
-        toast(toggleProtection(editor, 'sheet') ? 'Feuille protégée' : 'Feuille libérée');
-      } }, icon('ShieldCheck'), 'Protéger la feuille'),
-      window.__TAURI__
-        ? h('button', { class: 'side-btn', onclick: async () => { await saveNow(); location.href = './classic.html'; } }, icon('Minimize2'), 'Mode simplifié')
-        : null,
-      window.__TAURI__
-        ? h('button', { class: 'side-btn', onclick: async () => {
-            const { state } = await import('./core.js');
-            const { toast } = await import('../modal.js');
-            if (!state.path) return toast('Ouvre d’abord un cours.', 'error');
-            try {
-              await saveNow();
-              const message = await window.seyes.togglePassword(state.path);
-              if (message) toast(message);
-            } catch (e) {
-              toast(e.message, 'error');
-            }
-          } }, icon('Lock'), 'Mot de passe du cours')
-        : null,
+      h('button', { class: 'side-btn', onclick: (ev) => menu(ev.currentTarget, [
+        { icon: 'Shield', label: 'Protéger la sélection', run: () => protect('selection') },
+        { icon: 'ShieldCheck', label: 'Protéger la feuille', run: () => protect('sheet') },
+        ...(window.__TAURI__ ? [{ icon: 'Lock', label: 'Mot de passe du cours', run: coursePassword }] : []),
+      ]) }, icon('FileCog'), 'Ce cours'),
+      h('button', { class: 'side-btn', onclick: (ev) => menu(ev.currentTarget, [
+        { icon: 'FileUp', label: 'Importer un document', run: () => importDocuments() },
+        { icon: 'FolderOpen', label: 'Ouvrir le dossier du classeur', run: () => api.openRoot() },
+        ...(window.__TAURI__ ? ['-', { icon: 'Minimize2', label: 'Mode simplifié', run: async () => { await saveNow(); location.href = './classic.html'; } }] : []),
+      ]) }, icon('Ellipsis'), 'Plus'),
       notifCenter.button,
       h('button', { class: 'side-btn', onclick: () => openSettingsUI() }, icon('Settings'), 'Paramètres')
     )
@@ -270,7 +250,28 @@ export function buildLayout() {
 
   app.append(sidebar, mainCol);
   setupOutline(sidebar, editorEl);
-  setupAudio(statusbar);
+  setupAudio();
 
   if (localStorage.getItem('seyes:sidebar') === '0') app.classList.add('no-sidebar');
+}
+
+async function protect(scope) {
+  const { toast } = await import('../modal.js');
+  const { toggleProtection } = await import('../protect.js');
+  const { editor } = await import('./core.js');
+  const done = toggleProtection(editor, scope);
+  toast(done === null ? 'Sélectionne d’abord du texte ou des cellules' : done ? 'Protection activée' : 'Protection retirée');
+}
+
+async function coursePassword() {
+  const { state } = await import('./core.js');
+  const { toast } = await import('../modal.js');
+  if (!state.path) return toast('Ouvre d’abord un cours.', 'error');
+  try {
+    await saveNow();
+    const message = await window.seyes.togglePassword(state.path);
+    if (message) toast(message);
+  } catch (e) {
+    toast(e.message, 'error');
+  }
 }

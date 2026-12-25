@@ -19,6 +19,5 @@ pub async fn check_update(app: tauri::AppHandle) -> Option<(String, String)> {
 
 #[tauri::command]
 pub fn open_download() -> Result<(), String> {
-    let program = if cfg!(windows) { "explorer" } else { "xdg-open" };
-    std::process::Command::new(program).arg(format!("{SITE}/skript-draft/download")).spawn().map(|_| ()).map_err(|e| e.to_string())
+    crate::open_url(&format!("{SITE}/skript-draft/download"))
 }

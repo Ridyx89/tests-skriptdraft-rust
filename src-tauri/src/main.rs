@@ -345,8 +345,13 @@ fn open_path(app: AppHandle, what: String) -> R<()> {
 
 #[tauri::command]
 fn open_external(url: String) -> R<()> {
-    let ok = ["https://", "http://", "mailto:"].iter().any(|s| url.starts_with(s));
-    if ok { launch(url) } else { Ok(()) }
+    if ["https://", "http://", "mailto:"].iter().any(|s| url.starts_with(s)) { open_url(&url) } else { Ok(()) }
+}
+
+/// explorer.exe ouvre un dossier quand l'adresse contient « ? » : on passe par le gestionnaire d'adresses.
+pub fn open_url(url: &str) -> R<()> {
+    let mut command = if cfg!(windows) { let mut c = std::process::Command::new("rundll32"); c.arg("url.dll,FileProtocolHandler"); c } else { std::process::Command::new("xdg-open") };
+    command.arg(url).spawn().map(|_| ()).map_err(text)
 }
 
 #[tauri::command]
@@ -398,8 +403,8 @@ fn main() {
         .manage(import::ImportRoot::default())
         .manage(capture::Capture::default())
         .invoke_handler(tauri::generate_handler![list_library, create_folder, create_chapter, rename, move_path, set_order, trash_path, set_folder_meta,
-            read_file, write_file, get_settings, set_settings, templates_list, template_read, template_save, template_delete, app_info, storage_info, purge_plain, sync::sync_list, sync::sync_send, sync::sync_receive, sync::share_list, bug::send_bug, import::import_pick, import::import_check, import::import_end, import::pick_background, set_active, create_classeur, update_classeur, delete_classeur, reveal, open_path, open_external, fullscreen, capture::capture_region, capture::capture_image, capture::capture_done, ai::ai_has_key, ai::ai_set_key, ai::ai_chat, ai::ai_models, ai::ai_transcribe, pending_open, fonts::fonts_list, fonts::fonts_pick, fonts::fonts_read, fonts::fonts_remove, fonts::spell_dict, storage_choose, storage_set, storage_open, sync_info, find_backups, restore_backup, backup_file, files::save_dialog, files::read_importable, files::open_dialog, close_ready, update::check_update, export::export_pdf, export::print_page, update::open_download,
-            account_commands::account_login, account_commands::account_refresh, account_commands::account_email, account_commands::account_logout])
+            read_file, write_file, get_settings, set_settings, templates_list, template_read, template_save, template_delete, app_info, storage_info, purge_plain, sync::sync_list, sync::sync_send, sync::sync_receive, sync::share_list, bug::send_bug, import::import_pick, import::import_check, import::import_end, import::pick_background, set_active, create_classeur, update_classeur, delete_classeur, reveal, open_path, open_external, fullscreen, capture::capture_region, capture::capture_image, capture::capture_done, ai::ai_has_key, ai::ai_set_key, ai::ai_chat, ai::ai_models, ai::ai_transcribe, ai::ai_has_groq, pending_open, fonts::fonts_list, fonts::fonts_pick, fonts::fonts_read, fonts::fonts_remove, fonts::spell_dict, storage_choose, storage_set, storage_open, sync_info, find_backups, restore_backup, backup_file, files::save_dialog, files::read_importable, files::open_dialog, close_ready, update::check_update, export::export_pdf, export::print_page, update::open_download,
+            account_commands::account_login, account_commands::account_refresh, account_commands::account_email, account_commands::account_logout, account_commands::account_password])
         .on_window_event(|window, event| {
             if window.label() == "capture" {
                 // fenêtre fermée sans sélection : on libère l'appel en attente
@@ -415,7 +420,7 @@ fn main() {
             }
         })
         .setup(|app| {
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::default()).title("Skript Draft").inner_size(1280.0, 800.0)
+            WebviewWindowBuilder::new(app, "main", WebviewUrl::default()).title("Skript Draft").inner_size(1280.0, 800.0).maximized(true)
                 .initialization_script(include_str!("bridge.js")).disable_drag_drop_handler().build()?;
             Ok(())
         })

@@ -1,6 +1,7 @@
 // Création de l'éditeur TipTap + moteur de mise en page « cahier »
 import { Editor, Extension } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
+import { KeptBlock, KeptInline, KeptMark } from './keep.js';
 import { TextStyle, Color } from '@tiptap/extension-text-style';
 import Highlight from '@tiptap/extension-highlight';
 import TextAlign from '@tiptap/extension-text-align';
@@ -302,6 +303,9 @@ export function createEditor({ element, onUpdate, onSelection, onPages, onMathCl
           return pos <= 1 ? 'Commence à écrire ton cours…' : '';
         },
       }),
+      KeptBlock,
+      KeptInline,
+      KeptMark,
       ImageDrop,
       Shortcuts.configure({ onMath: onMathShortcut }),
       Extension.create({

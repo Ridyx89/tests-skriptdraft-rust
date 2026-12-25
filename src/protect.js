@@ -1,72 +1,81 @@
-// Protection de cellules, de blocs ou de toute la feuille contre les modifications accidentelles.
-import { Extension } from '@tiptap/core';
+// Protection contre les modifications accidentelles : une marque sur le texte (aucun effet sur la mise en page).
+import { Extension, Mark } from '@tiptap/core';
 import { Plugin } from '@tiptap/pm/state';
 
-const lockedNodes = (doc) => {
-  const out = [];
+const scan = (doc) => {
+  const runs = [];
+  let sheet = false;
   doc.descendants((node) => {
-    if (node.attrs.locked) out.push(node);
+    if (node.attrs.locked) runs.push(JSON.stringify(node.toJSON()));
+    if (!node.isTextblock) return true;
+    let run = '';
+    node.forEach((child) => {
+      const mark = child.marks.find((m) => m.type.name === 'lock');
+      if (mark) {
+        sheet ||= !!mark.attrs.sheet;
+        run += child.text || JSON.stringify(child.toJSON());
+      } else if (run) {
+        runs.push(run);
+        run = '';
+      }
+    });
+    if (run) runs.push(run);
+    return !!node.attrs.locked;
   });
-  return out;
+  return { runs, sheet };
 };
-export const sheetLocked = (doc) => doc.childCount > 0 && Array.from({ length: doc.childCount }, (_, i) => doc.child(i)).every((n) => n.attrs.locked);
 
-/** Vrai si chaque élément protégé se retrouve intact après la modification. */
+/** Vrai si chaque passage protégé se retrouve intact. */
 export function keepsLocked(before, after) {
-  if (sheetLocked(before)) return false;
-  const rest = lockedNodes(after);
-  return lockedNodes(before).every((node) => {
-    const i = rest.findIndex((other) => other.eq(node));
-    if (i < 0) return false;
-    rest.splice(i, 1);
-    return true;
+  const old = scan(before);
+  if (old.sheet) return false;
+  const rest = scan(after).runs;
+  return old.runs.every((run) => {
+    const i = rest.indexOf(run);
+    if (i >= 0) rest.splice(i, 1);
+    return i >= 0;
   });
 }
 
-export const Protect = Extension.create({
-  name: 'protect',
-  addGlobalAttributes() {
-    const types = this.extensions.filter((e) => e.type === 'node' && !['doc', 'text'].includes(e.name)).map((e) => e.name);
-    return [{
-      types,
-      attributes: {
-        locked: {
-          default: null,
-          keepOnSplit: false,
-          parseHTML: (el) => el.getAttribute('data-locked'),
-          renderHTML: (a) => (a.locked ? { 'data-locked': 'true' } : {}),
-        },
-      },
-    }];
-  },
-  addProseMirrorPlugins: () => [
-    new Plugin({ filterTransaction: (tr, state) => !tr.docChanged || !!tr.getMeta('protect') || keepsLocked(state.doc, tr.doc) }),
-  ],
+export const LockMark = Mark.create({
+  name: 'lock',
+  inclusive: false,
+  addAttributes: () => ({ sheet: { default: false } }),
+  parseHTML: () => [{ tag: 'span[data-locked]' }],
+  renderHTML: () => ['span', { 'data-locked': 'true' }, 0],
 });
 
-/** Protège ou libère : "selection" (cellules ou blocs) ou "sheet" (toute la feuille). */
+export const Protect = Extension.create({
+  name: 'protect',
+  addExtensions: () => [LockMark],
+  addGlobalAttributes: () => [{ types: ['tableCell', 'tableHeader', 'codeBlock'], attributes: { locked: { default: null, keepOnSplit: false, renderHTML: (a) => (a.locked ? { 'data-locked': 'true' } : {}) } } }],
+  addProseMirrorPlugins: () => [new Plugin({ filterTransaction: (tr, state) => !tr.docChanged || !!tr.getMeta('protect') || keepsLocked(state.doc, tr.doc) })],
+});
+
+/** "selection" (texte sélectionné ou cellules) ou "sheet". Renvoie true si protégé, null si rien n'est sélectionné. */
 export function toggleProtection(editor, scope) {
   const { state, view } = editor;
-  const { selection, doc } = state;
-  const targets = new Map();
-  if (scope === 'sheet') {
-    doc.forEach((node, pos) => targets.set(pos, node));
-    // libérer la feuille enlève aussi toutes les protections de détail
-    if (sheetLocked(doc)) doc.descendants((node, pos) => void (node.attrs.locked && targets.set(pos, node)));
-  } else if (selection.forEachCell) {
-    selection.forEachCell((node, pos) => targets.set(pos, node));
-  } else {
-    const { $from } = selection;
-    let d = $from.depth;
-    while (d > 0 && !['tableCell', 'tableHeader'].includes($from.node(d).type.name)) d--;
-    if (d) targets.set($from.before(d), $from.node(d));
-    else doc.forEach((node, pos) => pos <= selection.to && pos + node.nodeSize >= selection.from && targets.set(pos, node));
-  }
-  const lock = ![...targets.values()].every((n) => n.attrs.locked);
+  const { selection, doc, schema } = state;
+  const type = schema.marks.lock;
   const tr = state.tr.setMeta('protect', true);
-  targets.forEach((node, pos) => {
-    if (!node.isText && 'locked' in node.attrs) tr.setNodeMarkup(pos, undefined, { ...node.attrs, locked: lock ? 'true' : null });
-  });
+  let lock;
+  const setNode = (node, pos, on) => tr.setNodeMarkup(pos, undefined, { ...node.attrs, locked: on ? 'true' : null });
+  if (scope === 'sheet') {
+    lock = !scan(doc).sheet;
+    tr.removeMark(0, doc.content.size, type);
+    if (lock) tr.addMark(0, doc.content.size, type.create({ sheet: true }));
+    doc.descendants((node, pos) => { if ('locked' in node.attrs && (node.type.name === 'codeBlock' || !lock)) setNode(node, pos, lock); });
+  } else if (selection.forEachCell) {
+    const cells = [];
+    selection.forEachCell((node, pos) => cells.push([node, pos]));
+    lock = !cells.every(([node]) => node.attrs.locked);
+    cells.forEach(([node, pos]) => setNode(node, pos, lock));
+  } else {
+    if (selection.empty) return null;
+    lock = !doc.rangeHasMark(selection.from, selection.to, type);
+    if (lock) tr.addMark(selection.from, selection.to, type.create());
+    else tr.removeMark(selection.from, selection.to, type);
+  }
   view.dispatch(tr);
   return lock;
 }

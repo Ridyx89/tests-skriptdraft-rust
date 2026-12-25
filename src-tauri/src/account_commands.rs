@@ -28,3 +28,8 @@ pub fn account_logout(app: AppHandle) -> Result<(), String> {
     account::logout(&dir(&app)?);
     Ok(())
 }
+
+#[tauri::command]
+pub async fn account_password(app: AppHandle, email: String, password: String, username: Option<String>) -> Result<String, String> {
+    account::with_password(&dir(&app)?, email.trim(), &password, username.as_deref()).await
+}

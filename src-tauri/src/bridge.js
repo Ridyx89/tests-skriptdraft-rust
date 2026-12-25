@@ -58,12 +58,14 @@
     sendBug: (b) => call('send_bug', b),
     accountLogin: (code) => call('account_login', { code }),
     accountEmail: () => call('account_email'),
+    accountPassword: (email, password, username) => call('account_password', { email, password, username }),
     accountLogout: () => call('account_logout'),
     syncList: () => call('sync_list'),
     syncSend: (p, to) => call('sync_send', { p, to }),
     shareList: (what) => call('share_list', { what }),
     syncReceive: (id, name, shared) => call('sync_receive', { id, name, shared }),
     aiTranscribe: (audio, lang) => call('ai_transcribe', { audio, lang }),
+    aiHasGroq: () => call('ai_has_groq'),
     getAppInfo: () => call('app_info'),
     storageInfo: () => call('storage_info'),
     pendingOpen: () => call('pending_open'),
@@ -166,7 +168,8 @@
     const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
     return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: bytes(salt), iterations: 600000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   }
-  function ask(message) {
+  function ask(message, canForget) {
+    if (window.__skriptAsk) return window.__skriptAsk(message, canForget);
     return new Promise((resolve) => {
       const box = document.createElement('dialog');
       const label = document.createElement('p');
@@ -191,13 +194,18 @@
     const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Cours protégé par mot de passe.' }] }] };
     return { app: 'Seyes', version: 2, title: data.title, page: data.page, doc, skdtEncrypted: { salt, iv: b64(iv), data: b64(sealed) } };
   }
-  async function open(file) {
+  async function open(file, path) {
     const { salt, iv, data } = file.skdtEncrypted;
     let message = 'Mot de passe de ce cours :';
     for (;;) {
       let key = keys.get(salt);
       if (!key) {
-        const password = await ask(message);
+        const password = await ask(message, !!path);
+        if (password?.forgot) {
+          await api.trash(path);
+          location.reload();
+          throw new Error('Cours supprimé');
+        }
         if (password === null) throw new Error('Mot de passe requis pour ouvrir ce cours');
         key = await derive(password, salt);
       }
@@ -214,7 +222,7 @@
 
   api.readFile = async (p) => {
     const file = await rawRead(p);
-    return file?.skdtEncrypted ? (await open(file)).data : file;
+    return file?.skdtEncrypted ? (await open(file, p)).data : file;
   };
   api.writeFile = (p, data) => serial(async () => {
     const file = await rawRead(p).catch(() => null);
@@ -230,9 +238,11 @@
       await rawWrite(p, (await open(file)).data);
       return 'Mot de passe retiré.';
     }
-    const password = await ask('Nouveau mot de passe (8 caractères minimum). S’il est perdu, le cours est perdu :');
+    const password = await ask('Nouveau mot de passe : 8 caractères minimum, avec une majuscule, une minuscule, un chiffre et un caractère spécial. S’il est perdu, le cours est perdu.');
     if (password === null) return '';
-    if (password.length < 8) throw new Error('8 caractères minimum');
+    if (password.length < 8 || !/\p{Lu}/u.test(password) || !/\p{Ll}/u.test(password) || !/\d/.test(password) || !/[^\p{L}\d]/u.test(password)) {
+      throw new Error('Il faut 8 caractères, une majuscule, une minuscule, un chiffre et un caractère spécial');
+    }
     if ((await ask('Confirme le mot de passe :')) !== password) throw new Error('Les deux mots de passe sont différents');
     const salt = b64(crypto.getRandomValues(new Uint8Array(16)));
     const key = await derive(password, salt);

@@ -589,7 +589,7 @@ header.topbar { position: relative; height: calc(44px * var(--d, 1)); min-height
 .ai-top-btn:hover { color: #fff; filter: brightness(1.08); }
 @keyframes gradFlow { to { background-position: 220% 50%; } }
 .rb-body { position: relative; overflow: hidden; border-top: 1px solid var(--line); }
-.rb-pane { display: none; flex-wrap: nowrap; align-items: stretch; gap: 5px; padding: 7px; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.rb-pane { display: none; flex-wrap: nowrap; align-items: stretch; gap: 5px; padding: 7px; overflow-x: auto; overflow-y: hidden; }
 .rb-pane.show { display: flex; }
 .rb-pane.show.tab-enter-left { animation: tabPaneInLeft 0.4s ease both; }
 .rb-pane.show.tab-enter-right { animation: tabPaneInRight 0.4s ease both; }
@@ -1520,3 +1520,8 @@ kbd {
   .ProseMirror-selectednode img { outline: none; }
   .ProseMirror .find-hit { background: none; outline: none; }
 }
+
+/* la couleur choisie s'applique aussi au code dans le texte */
+.ProseMirror [style*='color'] code, .ProseMirror code [style*='color'] { color: inherit; }
+
+.set-group { margin: 22px 0 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 14px; }

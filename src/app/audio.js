@@ -4,10 +4,11 @@ import { h, toast } from '../modal.js';
 import { t } from '../i18n.js';
 import { getSettings } from '../settings.js';
 
-export function setupAudio(statusbar) {
+export function setupAudio() {
+  const tools = h('div', { class: 'rb-row' });
   let recorder = null;
 
-  const read = h('button', { class: 'side-btn', style: 'width:auto', title: t('Lit la sélection, ou tout le chapitre') }, t('Écouter'));
+  const read = h('button', { class: 'tb-btn', style: 'width:auto; padding:0 10px;', title: t('Lit la sélection, ou tout le chapitre') }, t('Écouter'));
   read.onclick = () => {
     const voice = window.speechSynthesis;
     if (!voice) return toast(t('Lecture à voix haute indisponible'), 'error');
@@ -30,12 +31,22 @@ export function setupAudio(statusbar) {
     });
     if (parts.length) read.textContent = t('Arrêter');
   };
-  statusbar.append(read);
+  tools.append(read);
+  const place = (tries = 0) => {
+    const home = document.querySelector('.rb-pane');
+    if (home) home.append(h('div', { class: 'rb-group' }, tools));
+    else if (tries < 50) setTimeout(() => place(tries + 1), 100);
+  };
+  place();
 
   if (!window.__TAURI__) return; // la dictée passe par Rust
-  const mic = h('button', { class: 'side-btn', style: 'width:auto' }, t('Dicter'));
+  const mic = h('button', { class: 'tb-btn', style: 'width:auto; padding:0 10px;' }, t('Dicter'));
+  const refreshKey = () => api.aiHasGroq().then((ok) => (mic.style.opacity = ok ? '' : '.4'));
+  refreshKey();
+  document.addEventListener('pointerover', (e) => tools.contains(e.target) && refreshKey());
   mic.onclick = async () => {
     if (recorder) return recorder.stop();
+    if (!(await api.aiHasGroq())) return toast(t('La dictée demande une clé API Groq (Paramètres > IA).'), 'error');
     mic.disabled = true;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -65,5 +76,5 @@ export function setupAudio(statusbar) {
     }
     mic.disabled = false;
   };
-  statusbar.append(mic);
+  tools.append(mic);
 }

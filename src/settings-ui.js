@@ -204,6 +204,7 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
       'div',
       { class: 'set-body' },
       h('div', { class: 'set-sub' }, 'Langue et sauvegarde'),
+      window.__TAURI__ ? field('Mode simplifié', h('button', { class: 'btn', type: 'button', onclick: () => (location.href = './classic.html') }, 'Activer'), 'Reprend l’interface de Seyes 1.0.0. Un bouton permet de revenir.') : null,
       field('Langue de l\'interface', seg([['fr', 'Français'], ['en', 'English'], ['es', 'Español']], s().language, (v) => updateSettings({ language: v })), 'Le changement recharge l\'interface (ton cours est enregistré avant).'),
       field('Langue du correcteur orthographique', sel([['auto', 'Automatique (langue détectée dans le texte)'], ['', 'Comme l\'interface'], ['fr', 'Français'], ['en', 'English'], ['es', 'Español'], ['both', 'Français + English']], s().spellLang ?? 'auto', (v) => updateSettings({ spellLang: v }))),
       field('Enregistrement automatique après', sel([[300, '0,3 s'], [700, '0,7 s'], [1500, '1,5 s'], [3000, '3 s']], s().autosaveMs, (v) => updateSettings({ autosaveMs: +v }))),
@@ -610,6 +611,7 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
     return h(
       'div',
       { class: 'set-body' },
+      h('h4', { class: 'set-group' }, 'Service et clé'),
       window.__TAURI__ ? field('Service', provider) : null,
       h('p', { class: 'set-note' }, `L’assistant utilise l’API de ${providerName}. Crée une clé sur `, h('a', { href: '#', onclick: (e) => (e.preventDefault(), window.seyes.openExternal(`https://${keyUrl}`)) }, keyUrl), ` puis colle-la ici. Ton texte est envoyé à ${providerName} quand tu utilises l’assistant.`),
       field(`Clé API ${providerName}`, h('div', { class: 'row-gap grow' }, keyIn, h('button', { class: 'top-btn primary', type: 'button', onclick: async () => {
@@ -628,6 +630,7 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
           toast(String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'error');
         }
       } }, 'Tester la connexion')),
+      h('h4', { class: 'set-group' }, 'Réponses de l’assistant'),
       field('Modèle', model, 'La liste complète apparaît dans le panneau IA quand la clé est enregistrée.'),
       dl,
       field('Créativité', h('div', { class: 'row-gap' }, temp, tv)),
@@ -639,9 +642,9 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
 
   // Signalement direct au site (version Rust)
   const bugReport = () => {
-    const title = h('input', { class: 'input', maxlength: 140, placeholder: 'Titre' });
-    const description = h('textarea', { class: 'input', rows: 5, maxlength: 4000, placeholder: 'Décris le problème' });
-    const contact = h('input', { class: 'input', maxlength: 200, placeholder: 'E-mail pour la réponse (facultatif)' });
+    const title = h('input', { class: 'input', style: 'width:100%', maxlength: 140, placeholder: 'Titre' });
+    const description = h('textarea', { class: 'input', style: 'width:100%', rows: 5, maxlength: 4000, placeholder: 'Décris le problème' });
+    const contact = h('input', { class: 'input', style: 'width:100%', maxlength: 200, placeholder: 'E-mail pour la réponse (facultatif)' });
     const status = h('p', { class: 'set-note' }, 'La version, le système et le rapport de pagination (sans ton texte) sont joints.');
     const send = h('button', { class: 'btn' }, 'Envoyer');
     send.onclick = async () => {
@@ -659,7 +662,21 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
         send.disabled = false;
       }
     };
-    return h('details', {}, h('summary', {}, 'Signaler un problème'), title, description, contact, status, send);
+    const summary = h('summary', {}, 'Signaler un problème');
+    const details = h('details', {}, summary, h('div', { style: 'display:flex; flex-direction:column; gap:14px; width:100%; padding-top:12px;' }, title, description, contact, status, send));
+    const frames = [{ height: '0px', opacity: 0, transform: 'translateY(-10px)' }, {}];
+    const timing = { duration: 260, easing: 'ease' };
+    summary.onclick = (e) => {
+      e.preventDefault();
+      const body = details.lastChild;
+      body.style.overflow = 'hidden';
+      const full = () => ({ height: `${body.scrollHeight}px`, opacity: 1, transform: 'none' });
+      if (!details.open) {
+        details.open = true;
+        body.animate([frames[0], full()], timing);
+      } else body.animate([full(), frames[0]], timing).onfinish = () => (details.open = false);
+    };
+    return details;
   };
 
   // Compte Skript Apps : connexion par code à 6 chiffres, comme QuickDrop (version Rust)
@@ -734,27 +751,45 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
             return get;
           }));
         };
-        box.replaceChildren(h('p', {}, `Connecté : ${email}`), out, send, list, friend, share, inbox, note);
+        box.replaceChildren(h('p', {}, `Connecté : ${email}`), out, send, list, friend, share, inbox, note, bugReport());
         loadShared().catch((e) => (note.textContent = e.message));
         load().catch((e) => (note.textContent = e.message));
         return;
       }
-      const open = h('button', { class: 'btn' }, 'Obtenir un code sur le site');
-      open.onclick = () => window.seyes.openExternal('https://web.skript-apps.workers.dev/connecter?app=skript-draft');
-      const code = h('input', { class: 'input', inputmode: 'numeric', maxlength: 6, placeholder: 'Code à 6 chiffres' });
-      const go = h('button', { class: 'btn' }, 'Se connecter');
+      const input = (type, placeholder, autocomplete) => h('input', { class: 'input', type, placeholder, autocomplete, style: 'width:100%' });
+      const username = input('text', 'Pseudo', 'username');
+      const mail = input('email', 'Adresse e-mail', 'email');
+      const password = input('password', 'Mot de passe', 'current-password');
+      const go = h('button', { class: 'btn btn-primary' });
+      const swap = h('button', { class: 'btn' });
+      let signup = false;
+      const show = () => {
+        username.style.display = signup ? '' : 'none';
+        go.textContent = signup ? 'Créer mon compte' : 'Se connecter';
+        swap.textContent = signup ? 'J’ai déjà un compte' : 'Créer un compte';
+      };
+      swap.onclick = () => {
+        signup = !signup;
+        note.textContent = '';
+        show();
+      };
       go.onclick = async () => {
         go.disabled = true;
-        note.textContent = '';
+        note.textContent = 'Un instant…';
         try {
-          await window.seyes.accountLogin(code.value);
-          render();
+          const message = await window.seyes.accountPassword(mail.value, password.value, signup ? username.value : null);
+          note.textContent = message;
+          if (message) signup = false;
+          else return render();
+          show();
         } catch (e) {
           note.textContent = e.message;
-          go.disabled = false;
         }
+        go.disabled = false;
       };
-      box.replaceChildren(h('p', { class: 'set-note' }, 'Connecte Skript Draft à ton compte Skript Apps.'), open, code, go, note);
+      password.onkeydown = (e) => e.key === 'Enter' && go.click();
+      show();
+      box.replaceChildren(h('div', { style: 'display:flex; flex-direction:column; gap:14px; width:100%;' }, username, mail, password, go, swap, note));
     };
     render();
     return box;
@@ -768,7 +803,6 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
     return h(
       'div',
       { class: 'set-body' },
-      window.__TAURI__ ? bugReport() : null,
       h(
         'div',
         { class: 'about-head' },
@@ -918,7 +952,7 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
   const tabReset = (content) => {
     const list = [];
     for (const el of content.querySelectorAll('.field, label.chk')) if (el._key && !el.classList.contains('perf-locked')) list.push(el._key);
-    return h('div', { class: 'set-tabreset' }, h('button', { class: 'top-btn sm', type: 'button', onclick: async () => {
+    return h('div', { class: 'set-tabreset', style: list.length ? '' : 'display:none' }, h('button', { class: 'top-btn sm', type: 'button', onclick: async () => {
       if (!list.length) return toast('Rien à réinitialiser ici');
       if (!(await confirmModal('Réinitialiser cet onglet', 'Tous les réglages de cet onglet reprendront leur valeur par défaut.', 'Réinitialiser'))) return;
       for (const p of list) await updateSettings(patchOf(p, JSON.parse(JSON.stringify(getIn(DEFAULTS, p) ?? null))));

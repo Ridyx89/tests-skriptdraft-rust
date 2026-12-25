@@ -1,3 +1,4 @@
+import { fromClassic } from './keep.js';
 // Mode simplifié : présente à l'interface de Seyes 1.0.0 les fonctions qu'elle attend.
 const base = window.seyes;
 let menu = null;
@@ -9,7 +10,7 @@ export const api = {
     const lib = await base.listLibrary();
     const subjects = lib.tree
       .filter((n) => n.type === 'folder')
-      .map((f) => ({ name: f.name, path: f.path, chapters: f.children.filter((c) => c.type === 'file') }));
+      .map((f) => ({ name: f.name, path: f.path, chapters: f.children, meta: f.meta }));
     return { root: lib.root, subjects };
   },
   createSubject: async (name) => base.createFolder((await base.listLibrary()).root, name),
@@ -24,7 +25,7 @@ export const api = {
         await base.backupFile(p, `avant-simplifie-${Date.now()}`);
         saved.add(p);
       }
-      return base.writeFile(p, data);
+      return base.writeFile(p, data.doc ? { ...data, doc: fromClassic(data.doc) } : data);
     });
     const done = writes;
     writes = writes.catch(() => {});
@@ -50,7 +51,7 @@ export const api = {
 
 const back = document.createElement('button');
 back.textContent = 'Mode classique';
-back.style.cssText = 'position:fixed; right:14px; bottom:14px; z-index:9999; padding:9px 14px; border-radius:10px; border:0; background:#7c3aed; color:#fff; font:600 13px system-ui; cursor:pointer;';
+back.style.cssText = 'position:fixed; right:22px; bottom:48px; z-index:40; padding:7px 12px; border-radius:8px; border:1px solid var(--line, #d5d9e2); background:var(--panel, #fff); color:var(--ink, #1b2333); font:600 12.5px inherit; box-shadow:0 2px 8px rgba(0,0,0,.12); cursor:pointer;';
 back.onclick = async () => {
   back.disabled = true;
   menu?.('save');

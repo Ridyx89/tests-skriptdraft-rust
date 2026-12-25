@@ -7,6 +7,7 @@ import { createEditor, relayout, fileToDataUrl, PAGE } from './editor.js';
 import { buildToolbar, icon, menu, closePopover } from './toolbar.js';
 import { h, promptModal, confirmModal, toast } from './modal.js';
 import { openMathDialog } from './math-dialog.js';
+import { toClassic, fromClassic } from './keep.js';
 import { exportDocx, exportMarkdown, markdownToHtml, docxToHtml } from './io.js';
 
 installMock();
@@ -335,7 +336,7 @@ async function openPath(p, { external = false } = {}) {
     subjectCrumb.textContent = state.subjectName;
     docCrumb.textContent = state.name;
     document.title = `${state.name} — Seyes`;
-    loadContent(data.doc);
+    loadContent(toClassic(data.doc, editor.schema));
     await setFont(data.font || 'inter');
     welcome.classList.remove('show');
     crumbs.classList.remove('hidden');
@@ -383,7 +384,7 @@ function renderTree() {
       'div',
       { class: 'row subject-row' },
       icon('ChevronDown'),
-      h('span', { class: 'dot', style: `background:${colorFor(s.name)}` }),
+      s.meta?.icon ? folderIcon({ ...s.meta, color: s.meta.color || colorFor(s.name) }) : h('span', { class: 'dot', style: `background:${s.meta?.color || colorFor(s.name)}` }),
       h('span', { class: 'label', title: s.name }, s.name)
     );
     row.firstChild.classList.add('chev');
@@ -413,7 +414,27 @@ function renderTree() {
     });
     row.append(h('div', { class: 'row-actions' }, add, more));
     const chapters = h('div', { class: 'chapters' });
-    for (const c of s.chapters) {
+    const addItem = (c, into, depth) => {
+      if (c.type === 'folder') {
+        const open = !state.collapsed.has(c.path);
+        const frow = h('div', { class: 'row chapter-row', style: `padding-left:${14 * depth + 14}px` }, icon(open ? 'ChevronDown' : 'ChevronRight'), folderIcon(c.meta), h('span', { class: 'label', title: c.name }, c.name));
+        const add = h('button', { class: 'icon-btn', title: 'Nouveau chapitre' }, icon('Plus'));
+        add.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          await api.createChapter(c.path, 'Nouveau chapitre');
+          await refreshLibrary();
+        });
+        frow.append(h('div', { class: 'row-actions' }, add));
+        frow.addEventListener('click', () => {
+          if (open) state.collapsed.add(c.path);
+          else state.collapsed.delete(c.path);
+          localStorage.setItem('seyes:collapsed', JSON.stringify([...state.collapsed]));
+          refreshLibrary();
+        });
+        into.append(frow);
+        if (open) c.children.forEach((child) => addItem(child, into, depth + 1));
+        return;
+      }
       const crow = h('div', { class: `row chapter-row ${c.path === state.path ? 'active' : ''}` }, icon('FileText'), h('span', { class: 'label', title: c.name }, c.name));
       const cmore = h('button', { class: 'icon-btn', title: 'Options' }, icon('Ellipsis'));
       cmore.addEventListener('click', (e) => {
@@ -428,8 +449,10 @@ function renderTree() {
       crow.append(h('div', { class: 'row-actions' }, cmore));
       crow.addEventListener('click', () => openPath(c.path));
       crow.addEventListener('dblclick', () => renameItem(c.path, c.name, true));
-      chapters.append(crow);
-    }
+      if (depth) crow.style.paddingLeft = `${14 * depth + 30}px`;
+      into.append(crow);
+    };
+    s.chapters.forEach((c) => addItem(c, chapters, 0));
     if (!s.chapters.length) chapters.append(h('div', { class: 'empty-subject' }, 'Aucun chapitre'));
     const wrap = h('div', { class: `subject ${collapsed ? 'collapsed' : ''}` }, row, chapters);
     row.addEventListener('click', () => {
@@ -728,3 +751,14 @@ window.addEventListener('beforeunload', () => {
   else closeDoc();
 })();
 
+
+function folderIcon(meta) {
+  let el;
+  try {
+    el = icon(meta?.icon || 'Folder');
+  } catch (_) {
+    el = icon('Folder');
+  }
+  if (meta?.color) el.style.color = meta.color;
+  return el;
+}

@@ -19,6 +19,21 @@ Windows peut afficher « Windows a protégé votre ordinateur » (l'application 
 - **Paramètres et clé API** : stockés dans `%APPDATA%\Skript Draft\settings.json` (ou, si tu viens d'une version antérieure, dans le dossier `%APPDATA%\Seyes` / `%APPDATA%\Skript` le plus récent, qui reste utilisé) (accessible via **Paramètres > À propos > Dossier des paramètres**) ; la clé API Groq est dans `groq.key` (même dossier), chiffrée via le coffre système Windows (`safeStorage`).
 - **Apparence** : plusieurs fonds sont disponibles dans **Paramètres > Apparence** ; une image locale peut être sélectionnée comme fond et reste à son emplacement d’origine.
 
+## Nouveautés de la 1.5.0
+
+- **Comptes Skript Apps** (Paramètres > Compte) : connexion ou inscription, envoi d’un cours vers ses appareils ou à un ami.
+- **Mode simplifié** reprenant l’interface de Seyes 1.0.0.
+- **Onglet Plan**, blocs de code en couleur, **Écouter** et **Dicter** (clé Groq) dans l’onglet Accueil.
+- **Dessin** : crayon lissé, pression du stylet, règle, équerre et compas.
+- **Protection** d’une sélection ou d’une feuille, **mot de passe** (AES-256) et historique complet (menu « Ce cours »).
+- **IA** : Groq, Gemini ou OpenRouter. Détection des mises à jour et signalement de bugs.
+
+Un mot de passe perdu ne peut pas être récupéré.
+
+## Compiler la version Rust (Tauri)
+
+Sur GitHub : **Actions > Build Windows > Run workflow** produit le setup et le portable. Le dossier `build` doit contenir `icon.png`.
+
 ## Nouveautés de la 1.4.1
 
 ### Corrections et ajustements

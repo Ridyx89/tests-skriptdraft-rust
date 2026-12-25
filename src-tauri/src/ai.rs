@@ -95,3 +95,6 @@ pub async fn ai_transcribe(audio: Vec<u8>, lang: String) -> Result<String, Strin
     if !ok { return Err(data["error"]["message"].as_str().unwrap_or("Transcription impossible").to_string()); }
     Ok(data["text"].as_str().unwrap_or("").trim().to_string())
 }
+
+#[tauri::command]
+pub fn ai_has_groq() -> bool { key("groq").is_some() }

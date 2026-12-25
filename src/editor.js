@@ -3,6 +3,7 @@ import { AutoCorrect } from './autocorrect.js';
 import { SpellFlash } from './spellcheck.js';
 import { Editor, Extension } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
+import Code from '@tiptap/extension-code';
 import { TextStyle, Color, FontFamily, FontSize } from '@tiptap/extension-text-style';
 import Highlight from '@tiptap/extension-highlight';
 import TextAlign from '@tiptap/extension-text-align';
@@ -623,7 +624,9 @@ export function createEditor({ element, onUpdate, onSelection, onPages, onMathCl
     extensions: [
       CodeHighlight,
       Protect,
+      Code.extend({ excludes: '' }),
       StarterKit.configure({
+        code: false,
         heading: { levels: [1, 2, 3] },
         listItem: false,
         link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },

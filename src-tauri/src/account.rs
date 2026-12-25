@@ -70,3 +70,14 @@ pub async fn access(dir: &Path) -> Result<String, String> {
         }
     }
 }
+
+/// Connexion (ou inscription si `username` est fourni) avec e-mail et mot de passe.
+pub async fn with_password(dir: &Path, email: &str, password: &str, username: Option<&str>) -> Result<String, String> {
+    let path = if username.is_some() { "/api/app/signup" } else { "/api/app/password" };
+    let body = json!({ "email": email, "password": password, "username": username.unwrap_or("") });
+    let reply = call(path, body).await.map_err(|(_, message)| message)?;
+    // inscription : un e-mail de confirmation peut être demandé avant toute session
+    if let Some(message) = reply["message"].as_str() { return Ok(message.to_string()); }
+    save(dir, &reply).map_err(|e| e.to_string())?;
+    Ok(String::new())
+}
