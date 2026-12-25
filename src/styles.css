@@ -1536,3 +1536,10 @@ select::picker(select) { background: var(--panel); color: var(--ink); border: 1p
 select option { background: var(--panel); color: var(--ink); padding: 6px 10px; border-radius: 6px; }
 select option:hover, select option:focus { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); }
 select option:checked { color: var(--accent); }
+
+/* la couleur choisie l'emporte sur la coloration automatique du code */
+.ProseMirror pre [style*='color'] * { color: inherit !important; }
+.ProseMirror pre [style*='color'] { line-height: inherit; }
+/* options des listes : centrées dans leur cadre */
+select option { display: flex; align-items: center; box-sizing: border-box; min-height: 34px; padding-block: 0; line-height: 1; }
+select option::checkmark { align-self: center; }

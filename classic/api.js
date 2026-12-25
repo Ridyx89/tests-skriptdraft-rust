@@ -11,6 +11,8 @@ export const api = {
     const subjects = lib.tree
       .filter((n) => n.type === 'folder')
       .map((f) => ({ name: f.name, path: f.path, chapters: f.children, meta: f.meta }));
+    const loose = lib.tree.filter((n) => n.type === 'file');
+    if (loose.length) subjects.unshift({ name: 'Sans matière', path: lib.root, chapters: loose, meta: {} });
     return { root: lib.root, subjects };
   },
   createSubject: async (name) => base.createFolder((await base.listLibrary()).root, name),

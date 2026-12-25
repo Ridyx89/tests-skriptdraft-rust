@@ -383,7 +383,12 @@ function closeDoc() {
 
 // ============ Classeur ============
 async function refreshLibrary() {
-  state.library = await api.listLibrary();
+  try {
+    state.library = await api.listLibrary();
+  } catch (e) {
+    toast(`Impossible de lire les cours : ${e.message}`, 'error');
+    throw e;
+  }
   renderTree();
 }
 

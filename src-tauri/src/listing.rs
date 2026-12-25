@@ -5,6 +5,14 @@ use std::{fs, path::Path, time::{SystemTime, UNIX_EPOCH}};
 
 fn ms(t: std::io::Result<SystemTime>) -> Option<f64> { t.ok()?.duration_since(UNIX_EPOCH).ok().map(|d| d.as_secs_f64() * 1000.0) }
 
+/// Un cours chiffré porte « skdtEncrypted » près du début du fichier.
+fn encrypted(p: &Path) -> bool {
+    use std::io::Read;
+    let mut head = Vec::new();
+    let _ = fs::File::open(p).map(|f| f.take(16384).read_to_end(&mut head));
+    head.windows(15).any(|w| w == b"\"skdtEncrypted\"")
+}
+
 fn read_order(dir: &Path) -> Value {
     fs::read(dir.join(".skript-order.json")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok())
         .and_then(|v| v.get("order").filter(|o| o.is_array()).cloned()).unwrap_or_else(|| json!([]))
@@ -27,7 +35,7 @@ pub fn read_dir(dir: &Path, depth: u8, meta: &dyn Fn(&Path) -> Value) -> std::io
             let Some(ext) = [".skdt", ".cahier"].into_iter().find(|x| lower.ends_with(x)) else { continue };
             let Ok(st) = e.metadata() else { continue };
             let mtime = ms(st.modified());
-            nodes.push(json!({ "type": "file", "name": &name[..name.len() - ext.len()], "fsName": name, "path": p, "mtime": mtime, "ctime": ms(st.created()).or(mtime) }));
+            nodes.push(json!({ "locked": encrypted(&p), "type": "file", "name": &name[..name.len() - ext.len()], "fsName": name, "path": p, "mtime": mtime, "ctime": ms(st.created()).or(mtime) }));
         }
     }
     Ok(json!({ "order": read_order(dir), "nodes": nodes }))

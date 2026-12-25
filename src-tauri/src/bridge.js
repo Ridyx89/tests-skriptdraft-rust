@@ -194,12 +194,24 @@
     const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Cours protégé par mot de passe.' }] }] };
     return { app: 'Seyes', version: 2, title: data.title, page: data.page, doc, skdtEncrypted: { salt, iv: b64(iv), data: b64(sealed) } };
   }
-  async function open(file, path) {
+  // 3 essais par cours ; le compteur repart à la réouverture de l'application
+  const failures = (salt) => +sessionStorage.getItem(`skdt-fail:${salt}`) || 0;
+  const failed = (salt) => sessionStorage.setItem(`skdt-fail:${salt}`, failures(salt) + 1);
+  const blocked = (salt) => failures(salt) >= 3;
+  const BLOCKED = 'Trois essais manqués : rouvre l’application pour réessayer';
+  const asking = new Map(); // une seule fenêtre même si plusieurs lectures arrivent ensemble
+  function open(file, path) {
+    const { salt } = file.skdtEncrypted;
+    if (!asking.has(salt)) asking.set(salt, unlock(file, path).finally(() => asking.delete(salt)));
+    return asking.get(salt);
+  }
+  async function unlock(file, path) {
     const { salt, iv, data } = file.skdtEncrypted;
     let message = 'Mot de passe de ce cours :';
     for (;;) {
       let key = keys.get(salt);
       if (!key) {
+        if (blocked(salt)) throw new Error(BLOCKED);
         const password = await ask(message, !!path);
         if (password?.forgot) {
           await api.trash(path);
@@ -215,7 +227,9 @@
         return { data: JSON.parse(new TextDecoder().decode(clear)), key, salt };
       } catch (_) {
         keys.delete(salt);
-        message = 'Mot de passe incorrect, réessaie :';
+        failed(salt);
+        if (blocked(salt)) throw new Error(BLOCKED);
+        message = `Mot de passe incorrect : encore ${3 - failures(salt)} essai(s).`;
       }
     }
   }
@@ -230,17 +244,22 @@
     const { key, salt } = await open(file);
     return rawWrite(p, await seal(data, key, salt));
   });
+  api.addPassword = async (p) => ((await rawRead(p)).skdtEncrypted ? 'Ce cours a déjà un mot de passe.' : api.togglePassword(p));
+  api.removePassword = async (p) => ((await rawRead(p)).skdtEncrypted ? api.togglePassword(p) : 'Ce cours n’a pas de mot de passe.');
   api.changePassword = (p) => serial(async () => {
     const file = await rawRead(p);
     if (!file.skdtEncrypted) throw new Error('Ce cours n’a pas de mot de passe');
     const { salt: oldSalt, iv, data } = file.skdtEncrypted;
     let clear = null;
+    if (blocked(oldSalt)) throw new Error(BLOCKED);
     const password = await window.__skriptNewPassword(true, async (old) => {
+      if (blocked(oldSalt)) return false;
       try {
         const bytesClear = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(iv) }, await derive(old, oldSalt), bytes(data));
         clear = JSON.parse(new TextDecoder().decode(bytesClear));
         return true;
       } catch (_) {
+        failed(oldSalt);
         return false;
       }
     });

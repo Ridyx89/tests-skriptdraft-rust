@@ -281,7 +281,7 @@ export function renderNodes(nodes, container, depth) {
       attachDnd(row, n);
       container.append(wrap);
     } else {
-      const row = h('div', { 'data-path': n.path, class: `row chapter-row ${n.path === state.path ? 'active' : ''}`, style: `padding-left:${30 + depth * 14}px` }, icon('FileText'), h('span', { class: 'label', title: n.name }, n.name));
+      const row = h('div', { 'data-path': n.path, class: `row chapter-row ${n.path === state.path ? 'active' : ''}`, style: `padding-left:${30 + depth * 14}px` }, icon('FileText'), h('span', { class: 'label', title: n.name }, n.name), n.locked ? h('span', { title: 'Cours protégé par mot de passe', style: 'display:inline-flex; opacity:.65;' }, icon('Lock')) : '');
       const more = h('button', { class: 'icon-btn', title: 'Options' }, icon('Ellipsis'));
       more.addEventListener('click', (e) => {
         e.stopPropagation();

@@ -4,6 +4,7 @@ import { SpellFlash } from './spellcheck.js';
 import { Editor, Extension } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Code from '@tiptap/extension-code';
+import CodeBlock from '@tiptap/extension-code-block';
 import { TextStyle, Color, FontFamily, FontSize } from '@tiptap/extension-text-style';
 import Highlight from '@tiptap/extension-highlight';
 import TextAlign from '@tiptap/extension-text-align';
@@ -625,8 +626,11 @@ export function createEditor({ element, onUpdate, onSelection, onPages, onMathCl
       CodeHighlight,
       Protect,
       Code.extend({ excludes: '' }),
+      // le bloc de code accepte la couleur et le surlignement
+      CodeBlock.extend({ marks: 'textStyle highlight lock' }),
       StarterKit.configure({
         code: false,
+        codeBlock: false,
         heading: { levels: [1, 2, 3] },
         listItem: false,
         link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },

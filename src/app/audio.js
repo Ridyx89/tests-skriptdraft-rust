@@ -1,20 +1,23 @@
+import { icon } from '../toolbar.js';
 // Dictée (Whisper chez Groq) et lecture à voix haute (voix du système).
 import { editor, api } from './core.js';
 import { h, toast } from '../modal.js';
 import { t } from '../i18n.js';
 import { getSettings } from '../settings.js';
 
+const label = (button, name, text) => button.replaceChildren(icon(name), t(text));
+
 export function setupAudio() {
   const tools = h('div', { class: 'rb-row' });
   let recorder = null;
 
-  const read = h('button', { class: 'tb-btn', style: 'width:auto; padding:0 10px;', title: t('Lit la sélection, ou tout le chapitre') }, t('Écouter'));
+  const read = h('button', { class: 'tb-btn', style: 'width:auto; padding:0 10px;', title: t('Lit la sélection, ou tout le chapitre') }, icon('Volume2'), t('Écouter'));
   read.onclick = () => {
     const voice = window.speechSynthesis;
     if (!voice) return toast(t('Lecture à voix haute indisponible'), 'error');
     if (voice.speaking) {
       voice.cancel();
-      read.textContent = t('Écouter');
+      label(read, 'Volume2', 'Écouter');
       return;
     }
     const { from, to, empty } = editor.state.selection;
@@ -26,10 +29,10 @@ export function setupAudio() {
     parts.forEach((part, i) => {
       const u = new SpeechSynthesisUtterance(part);
       u.lang = lang;
-      if (i === parts.length - 1) u.onend = () => (read.textContent = t('Écouter'));
+      if (i === parts.length - 1) u.onend = () => label(read, 'Volume2', 'Écouter');
       voice.speak(u);
     });
-    if (parts.length) read.textContent = t('Arrêter');
+    if (parts.length) label(read, 'Volume2', 'Arrêter');
   };
   tools.append(read);
   const place = (tries = 0) => {
@@ -40,7 +43,7 @@ export function setupAudio() {
   place();
 
   if (!window.__TAURI__) return; // la dictée passe par Rust
-  const mic = h('button', { class: 'tb-btn', style: 'width:auto; padding:0 10px;' }, t('Dicter'));
+  const mic = h('button', { class: 'tb-btn', style: 'width:auto; padding:0 10px;' }, icon('Mic'), t('Dicter'));
   const refreshKey = () => api.aiHasGroq().then((ok) => (mic.style.opacity = ok ? '' : '.4'));
   refreshKey();
   document.addEventListener('pointerover', (e) => tools.contains(e.target) && refreshKey());
@@ -57,7 +60,7 @@ export function setupAudio() {
         stream.getTracks().forEach((track) => track.stop());
         recorder = null;
         mic.disabled = true;
-        mic.textContent = t('Transcription…');
+        label(mic, 'Mic', 'Transcription…');
         try {
           const blob = new Blob(chunks, { type: 'audio/webm' });
           const text = await api.aiTranscribe(Array.from(new Uint8Array(await blob.arrayBuffer())), getSettings().language || 'fr');
@@ -66,10 +69,10 @@ export function setupAudio() {
           toast(e.message, 'error');
         }
         mic.disabled = false;
-        mic.textContent = t('Dicter');
+        label(mic, 'Mic', 'Dicter');
       };
       recorder.start();
-      mic.textContent = t('Terminer la dictée');
+      label(mic, 'Mic', 'Terminer la dictée');
     } catch (_) {
       recorder = null;
       toast(t('Micro indisponible ou refusé'), 'error');
