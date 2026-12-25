@@ -84,7 +84,7 @@ export function buildLayout() {
       h('button', { class: 'side-btn', onclick: (ev) => menu(ev.currentTarget, [
         { icon: 'Shield', label: 'Protéger la sélection', run: () => protect('selection') },
         { icon: 'ShieldCheck', label: 'Protéger la feuille', run: () => protect('sheet') },
-        ...(window.__TAURI__ ? [{ icon: 'Lock', label: 'Mot de passe du cours', run: coursePassword }] : []),
+        ...(window.__TAURI__ ? [{ icon: 'Lock', label: 'Mot de passe : ajouter ou retirer', run: () => coursePassword('togglePassword') }, { icon: 'KeyRound', label: 'Changer le mot de passe', run: () => coursePassword('changePassword') }] : []),
       ]) }, icon('FileCog'), 'Ce cours'),
       h('button', { class: 'side-btn', onclick: (ev) => menu(ev.currentTarget, [
         { icon: 'FileUp', label: 'Importer un document', run: () => importDocuments() },
@@ -263,13 +263,13 @@ async function protect(scope) {
   toast(done === null ? 'Sélectionne d’abord du texte ou des cellules' : done ? 'Protection activée' : 'Protection retirée');
 }
 
-async function coursePassword() {
+async function coursePassword(action) {
   const { state } = await import('./core.js');
   const { toast } = await import('../modal.js');
   if (!state.path) return toast('Ouvre d’abord un cours.', 'error');
   try {
     await saveNow();
-    const message = await window.seyes.togglePassword(state.path);
+    const message = await window.seyes[action](state.path);
     if (message) toast(message);
   } catch (e) {
     toast(e.message, 'error');

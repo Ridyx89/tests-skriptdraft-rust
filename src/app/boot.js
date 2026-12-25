@@ -14,6 +14,7 @@ import { applyPerfMode } from './display.js';
 import { openWhatsNew } from '../settings-ui.js';
 import { pageCount, refreshLook, renderPages, setZoom } from './pages.js';
 import { splash } from '../splash.js';
+import '../password.js';
 
 export let langAtStart;
 let spellLangAtStart;
@@ -108,9 +109,9 @@ export async function boot() {
   };
   const last = resolveLast(localStorage.getItem(lastKey()));
   applyOnline();
-  if (pending) await openPath(pending, { external: !all.includes(pending) });
-  else if (last && all.includes(last)) await openPath(last);
-  else if (all.length) await openPath(all[0]);
+  const asked = new Promise((resolve) => window.addEventListener('skript:password', resolve, { once: true }));
+  const first = pending || (last && all.includes(last) ? last : all[0]);
+  if (first) await Promise.race([openPath(first, { external: !!pending && !all.includes(pending) }), asked]);
   else closeDoc();
   splash.end('dernier cours');
 

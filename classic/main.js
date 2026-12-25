@@ -325,6 +325,19 @@ async function openPath(p, { external = false } = {}) {
   await saveNow();
   try {
     const data = await api.readFile(p);
+    // contenu préparé et vérifié AVANT de déclarer le cours ouvert
+    const safe = (node) => {
+      try {
+        const converted = toClassic(node, editor.schema);
+        editor.schema.nodeFromJSON(converted).check();
+        return converted;
+      } catch (_) {
+        return { type: 'keptBlock', attrs: { json: JSON.stringify(node) } };
+      }
+    };
+    if (!Array.isArray(data?.doc?.content)) throw new Error('Cours illisible');
+    const content = { type: 'doc', content: data.doc.content.map(safe) };
+    editor.schema.nodeFromJSON(content).check();
     state.path = p;
     state.data = data;
     state.dirty = false;
@@ -336,7 +349,7 @@ async function openPath(p, { external = false } = {}) {
     subjectCrumb.textContent = state.subjectName;
     docCrumb.textContent = state.name;
     document.title = `${state.name} — Seyes`;
-    loadContent(toClassic(data.doc, editor.schema));
+    loadContent(content);
     await setFont(data.font || 'inter');
     welcome.classList.remove('show');
     crumbs.classList.remove('hidden');
@@ -346,7 +359,9 @@ async function openPath(p, { external = false } = {}) {
     renderTree();
     setTimeout(() => editor.commands.focus('end'), 30);
   } catch (e) {
-    toast('Impossible d\'ouvrir ce fichier', 'error');
+    // rien ne doit pouvoir être enregistré par-dessus ce fichier
+    if (state.path === p) closeDoc();
+    toast('Impossible d\'ouvrir ce fichier. Il n’a pas été modifié.', 'error');
     console.error(e);
   }
 }

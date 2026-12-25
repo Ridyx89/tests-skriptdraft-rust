@@ -1,3 +1,4 @@
+import { passwordField } from './password.js';
 import { h, openModal, field as baseField, toast, confirmModal, promptModal } from './modal.js';
 import { icon } from './toolbar.js';
 import { getSettings, onSettings, updateSettings as realUpdate, ACCENTS, DEFAULTS } from './settings.js';
@@ -759,7 +760,8 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
       const input = (type, placeholder, autocomplete) => h('input', { class: 'input', type, placeholder, autocomplete, style: 'width:100%' });
       const username = input('text', 'Pseudo', 'username');
       const mail = input('email', 'Adresse e-mail', 'email');
-      const password = input('password', 'Mot de passe', 'current-password');
+      const secret = passwordField('Mot de passe');
+      const password = secret.input;
       const go = h('button', { class: 'btn btn-primary' });
       const swap = h('button', { class: 'btn' });
       let signup = false;
@@ -789,7 +791,7 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
       };
       password.onkeydown = (e) => e.key === 'Enter' && go.click();
       show();
-      box.replaceChildren(h('div', { style: 'display:flex; flex-direction:column; gap:14px; width:100%;' }, username, mail, password, go, swap, note));
+      box.replaceChildren(h('div', { style: 'display:flex; flex-direction:column; gap:14px; width:100%;' }, username, mail, secret.el, go, swap, note));
     };
     render();
     return box;

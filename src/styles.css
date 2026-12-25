@@ -1525,3 +1525,14 @@ kbd {
 .ProseMirror [style*='color'] code, .ProseMirror code [style*='color'] { color: inherit; }
 
 .set-group { margin: 22px 0 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 14px; }
+
+.ProseMirror code * { color: inherit; }
+.ProseMirror mark code, .ProseMirror [style*='background'] code { background: transparent; }
+.ProseMirror code mark { padding: 0; }
+
+/* listes déroulantes aux couleurs du thème (clair, sombre, AMOLED) */
+select, select::picker(select) { appearance: base-select; }
+select::picker(select) { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 4px; box-shadow: 0 8px 28px rgba(0,0,0,.28); max-height: 320px; }
+select option { background: var(--panel); color: var(--ink); padding: 6px 10px; border-radius: 6px; }
+select option:hover, select option:focus { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); }
+select option:checked { color: var(--accent); }

@@ -230,6 +230,29 @@
     const { key, salt } = await open(file);
     return rawWrite(p, await seal(data, key, salt));
   });
+  api.changePassword = (p) => serial(async () => {
+    const file = await rawRead(p);
+    if (!file.skdtEncrypted) throw new Error('Ce cours n’a pas de mot de passe');
+    const { salt: oldSalt, iv, data } = file.skdtEncrypted;
+    let clear = null;
+    const password = await window.__skriptNewPassword(true, async (old) => {
+      try {
+        const bytesClear = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(iv) }, await derive(old, oldSalt), bytes(data));
+        clear = JSON.parse(new TextDecoder().decode(bytesClear));
+        return true;
+      } catch (_) {
+        return false;
+      }
+    });
+    if (password === null) return '';
+    const salt = b64(crypto.getRandomValues(new Uint8Array(16)));
+    const key = await derive(password, salt);
+    await rawWrite(p, await seal(clear, key, salt));
+    keys.delete(oldSalt);
+    keys.set(salt, key);
+    await window.__TAURI__.core.invoke('purge_plain', { p });
+    return 'Mot de passe changé.';
+  });
   /** Ajoute, ou retire, le mot de passe d'un cours. Renvoie un message. */
   api.togglePassword = (p) => serial(async () => {
     const file = await rawRead(p);
@@ -238,12 +261,8 @@
       await rawWrite(p, (await open(file)).data);
       return 'Mot de passe retiré.';
     }
-    const password = await ask('Nouveau mot de passe : 8 caractères minimum, avec une majuscule, une minuscule, un chiffre et un caractère spécial. S’il est perdu, le cours est perdu.');
+    const password = await window.__skriptNewPassword(false);
     if (password === null) return '';
-    if (password.length < 8 || !/\p{Lu}/u.test(password) || !/\p{Ll}/u.test(password) || !/\d/.test(password) || !/[^\p{L}\d]/u.test(password)) {
-      throw new Error('Il faut 8 caractères, une majuscule, une minuscule, un chiffre et un caractère spécial');
-    }
-    if ((await ask('Confirme le mot de passe :')) !== password) throw new Error('Les deux mots de passe sont différents');
     const salt = b64(crypto.getRandomValues(new Uint8Array(16)));
     const key = await derive(password, salt);
     await rawWrite(p, await seal(file, key, salt));
