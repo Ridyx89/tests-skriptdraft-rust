@@ -35,9 +35,11 @@ export function setupTopbar(tries = 0) {
   function fit() {
     cancelAnimationFrame(pending);
     pending = requestAnimationFrame(() => {
-      bar.classList.remove('compact', 'tight');
-      if (overlaps()) bar.classList.add('compact');
-      if (bar.clientWidth < 640) bar.classList.add('tight');
+      bar.classList.remove('compact', 'tight', 'snug');
+      // fenêtre sur tout l'écran : les onglets restent étalés, on resserre seulement les boutons
+      const full = window.innerWidth >= window.screen.availWidth - 40;
+      if (overlaps()) bar.classList.add(full ? 'snug' : 'compact');
+      if (!full && bar.clientWidth < 640) bar.classList.add('tight');
       label.textContent = strip.querySelector('.rb-tab.on')?.textContent || 'Onglets';
     });
   }

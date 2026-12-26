@@ -336,8 +336,8 @@ export function buildToolbar({ root, tabHost, aiTopBtn, tablebar, editor, action
   const codeBtn = btn('SquareCode', 'Bloc de code', () => ed().chain().focus().toggleCodeBlock().run(), { active: (e) => e.isActive('codeBlock') });
   const spacingBtn = btn('ArrowUpDown', 'Interligne et espacement des paragraphes', (b) => actions.spacingMenu(b));
   const frameBtn = btn('Frame', 'Encadrer le bloc (bordure, fond…)', (b) => actions.framePopover(b), { active: (e) => e.isActive('frame') });
-  const findBtn = btn('Search', 'Rechercher (Ctrl+F)', () => actions.find(false));
-  const replBtn = btn('Replace', 'Remplacer (Ctrl+H)', () => actions.find(true));
+  const findBtn = big('Search', 'Rechercher', 'Rechercher (Ctrl+F)', () => actions.find(false));
+  const replBtn = big('Replace', 'Remplacer', 'Remplacer (Ctrl+H)', () => actions.find(true));
 
   const homePane = h(
     'div',

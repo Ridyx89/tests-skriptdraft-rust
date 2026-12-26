@@ -739,7 +739,7 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
         });
         const loadShared = async () => {
           const friends = await window.seyes.shareList('friends');
-          friend.replaceChildren(...friends.map((f) => h('option', { value: f.id }, f.username)));
+          friend.replaceChildren(...(friends.length ? friends.map((f) => h('option', { value: f.id }, f.username)) : [h('option', { value: '' }, 'Aucun ami pour l’instant')]));
           const received = await window.seyes.shareList('transfers');
           inbox.replaceChildren(...received.map((t) => {
             const get = h('button', { class: 'btn' }, `Recevoir « ${t.name} » de ${t.from}`);
@@ -752,7 +752,17 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
             return get;
           }));
         };
-        box.replaceChildren(h('p', {}, `Connecté : ${email}`), out, send, list, friend, share, inbox, note, bugReport());
+        const card = (title, help, ...content) => h('section', { class: 'acc-card' }, h('h4', {}, title), help ? h('p', { class: 'set-note' }, help) : '', ...content);
+        const manage = h('button', { class: 'btn btn-primary', onclick: () => window.seyes.openExternal('https://web.skript-apps.workers.dev/settings') }, 'Gérer le compte');
+        out.classList.add('acc-out');
+        box.replaceChildren(
+          h('section', { class: 'acc-card acc-head' }, h('div', { class: 'acc-avatar' }, email[0].toUpperCase()), h('div', { class: 'acc-id' }, h('strong', {}, email), h('span', { class: 'set-note' }, 'Connecté à Skript Apps')), manage, out),
+          card('Mes appareils', 'Envoie le cours ouvert, puis clique sur « Recevoir » depuis un autre ordinateur connecté à ce compte. Il est effacé du serveur une fois reçu.', send, list),
+          card('Partager avec un ami', 'Choisis un ami (les demandes d’ami se gèrent sur le site). Limite : 20 Mo par cours et 5 envois en attente.', friend, share),
+          card('Reçus de mes amis', 'Les cours envoyés par tes amis apparaissent ici.', inbox),
+          card('Aide', '', bugReport()),
+          note,
+        );
         loadShared().catch((e) => (note.textContent = e.message));
         load().catch((e) => (note.textContent = e.message));
         return;
@@ -1116,6 +1126,9 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
     h('button', { class: 'set-prof-btn danger', type: 'button', onclick: resetAll }, icon('RotateCcw'), h('span', {}, 'Tout réinitialiser')));
   const navWrap = h('div', { class: 'set-navwrap' }, searchBox, nav, profile);
   const body = h('div', { class: 'set-layout' }, navWrap, pane);
+  const navToggle = h('button', { type: 'button', class: 'btn set-navtoggle', onclick: () => body.classList.toggle('nav-open') }, '☰ Rubriques');
+  body.prepend(navToggle);
+  nav.addEventListener('click', () => body.classList.remove('nav-open'));
 
   // bouton « Aperçu en direct » (masqué par défaut) en haut de la fenêtre
   const previewBtn = h('button', { class: `set-preview-toggle ${getSettings().showPreview ? 'on' : ''}`, type: 'button', title: 'Afficher ou masquer l’aperçu en direct (onglets Apparence, Éditeur, Page)', 'aria-pressed': String(!!getSettings().showPreview) }, icon('Eye'), h('span', {}, 'Aperçu en direct'));

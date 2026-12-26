@@ -5,13 +5,13 @@ import { h, toast } from '../modal.js';
 import { t } from '../i18n.js';
 import { getSettings } from '../settings.js';
 
-const label = (button, name, text) => button.replaceChildren(icon(name), t(text));
+const label = (button, name, text) => button.replaceChildren(icon(name), h('span', {}, t(text)));
 
 export function setupAudio() {
   const tools = h('div', { class: 'rb-row' });
   let recorder = null;
 
-  const read = h('button', { class: 'tb-btn', style: 'width:auto; padding:0 10px;', title: t('Lit la sélection, ou tout le chapitre') }, icon('Volume2'), t('Écouter'));
+  const read = h('button', { class: 'tb-btn big', title: t('Lit la sélection, ou tout le chapitre') }, icon('Volume2'), h('span', {}, t('Écouter')));
   read.onclick = () => {
     const voice = window.speechSynthesis;
     if (!voice) return toast(t('Lecture à voix haute indisponible'), 'error');
@@ -43,7 +43,7 @@ export function setupAudio() {
   place();
 
   if (!window.__TAURI__) return; // la dictée passe par Rust
-  const mic = h('button', { class: 'tb-btn', style: 'width:auto; padding:0 10px;' }, icon('Mic'), t('Dicter'));
+  const mic = h('button', { class: 'tb-btn big' }, icon('Mic'), h('span', {}, t('Dicter')));
   const refreshKey = () => api.aiHasGroq().then((ok) => (mic.style.opacity = ok ? '' : '.4'));
   refreshKey();
   document.addEventListener('pointerover', (e) => tools.contains(e.target) && refreshKey());

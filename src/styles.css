@@ -1549,8 +1549,8 @@ select { display: inline-flex; align-items: center; box-sizing: border-box; min-
 select::picker-icon { margin-left: auto; align-self: center; }
 
 /* cours avec cadenas : les trois points arrivent en glissant et le cadenas se décale */
-.chapter-row.has-lock .row-actions { display: flex; max-width: 0; overflow: hidden; opacity: 0; transform: translateX(14px); transition: max-width .26s ease, opacity .26s ease, transform .26s ease; }
-.chapter-row.has-lock:hover .row-actions, .chapter-row.has-lock.menu-open .row-actions { max-width: 90px; opacity: 1; transform: none; }
+.chapter-row .row-actions { display: flex; max-width: 0; overflow: hidden; opacity: 0; transform: translateX(14px); transition: max-width .26s ease, opacity .26s ease, transform .26s ease; }
+.chapter-row:hover .row-actions, .chapter-row.menu-open .row-actions { max-width: 90px; opacity: 1; transform: none; }
 
 select option:focus { outline: none; }
 
@@ -1571,3 +1571,40 @@ select option:focus { outline: none; }
 .topbar.tight .rb-picker > span, .topbar.tight .rb-picker > svg:last-child, .topbar.tight .rb-utility-btn { display: none !important; }
 .topbar.tight .rb-picker { padding-inline: 8px; }
 .topbar.tight .rb-tab-host { flex: 0 0 auto; margin-right: auto; }
+
+/* compte */
+@keyframes slideFade { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.acc-card { display: flex; flex-direction: column; gap: 10px; width: 100%; box-sizing: border-box; padding: 16px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 14px; animation: slideFade .32s ease both; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+.acc-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 8px 22px rgba(0,0,0,.08); }
+.acc-card:nth-child(2) { animation-delay: .05s; } .acc-card:nth-child(3) { animation-delay: .1s; } .acc-card:nth-child(4) { animation-delay: .15s; } .acc-card:nth-child(5) { animation-delay: .2s; }
+.acc-card h4 { margin: 0; font-size: 14px; }
+.acc-card .set-note { margin: 0; }
+.acc-head { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.acc-avatar { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+.acc-id { display: flex; flex-direction: column; flex: 1 1 180px; min-width: 0; overflow: hidden; }
+.set-body .btn { transition: transform .15s ease, filter .15s ease; }
+.set-body .btn:hover { transform: translateY(-1px); filter: brightness(1.04); }
+
+/* menus déroulants : glissement et fondu à l'ouverture comme à la fermeture */
+@keyframes menuIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+html[data-anim] .popover, html .popover { animation: menuIn .22s cubic-bezier(.2,.8,.2,1); }
+html .popover.closing { opacity: 0; transform: translateY(-10px); filter: none; transition: opacity .16s ease, transform .16s ease; }
+select::picker(select) { opacity: 0; transform: translateY(-10px); transition: opacity .2s ease, transform .2s ease, overlay .2s allow-discrete, display .2s allow-discrete; }
+select:open::picker(select) { opacity: 1; transform: none; }
+@starting-style { select:open::picker(select) { opacity: 0; transform: translateY(-10px); } }
+
+/* barre du haut resserrée (fenêtre sur tout l'écran) */
+.topbar.snug .rb-tab { padding-inline: 8px; }
+.topbar.snug .top-btn { font-size: 0; gap: 0; min-width: 36px; padding-inline: 9px; }
+.topbar.snug .top-btn svg:not(:first-child), .topbar.snug .save-state .txt, .topbar.snug .crumbs, .topbar.snug .rb-pill { display: none; }
+.topbar.snug .save-state { min-width: 0; }
+
+/* paramètres sur fenêtre étroite */
+.set-navtoggle { display: none; }
+@media (max-width: 980px) {
+  .set-layout { position: relative; display: flex !important; flex-direction: column; }
+  .set-navtoggle { display: inline-flex; align-self: flex-start; margin: 8px; }
+  .set-layout .set-navwrap { position: absolute; z-index: 20; top: 50px; bottom: 0; left: 0; width: 260px; overflow: auto; padding: 8px; background: var(--panel-solid); border-right: 1px solid var(--line); opacity: 0; visibility: hidden; transform: translateX(-24px); transition: opacity .22s ease, transform .22s ease, visibility .22s; }
+  .set-layout.nav-open .set-navwrap { opacity: 1; visibility: visible; transform: none; }
+  .set-layout > :not(.set-navwrap):not(.set-navtoggle) { width: 100%; min-height: 0; flex: 1; }
+}

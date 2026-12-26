@@ -249,6 +249,10 @@ export function buildLayout() {
   setupOutline(sidebar, editorEl);
   setupAudio();
   setTimeout(setupTopbar, 0);
+  const narrow = window.matchMedia('(max-width: 980px)');
+  const adapt = () => app.classList.toggle('no-sidebar', narrow.matches || localStorage.getItem('seyes:sidebar') === '0');
+  narrow.addEventListener('change', adapt);
+  if (narrow.matches) adapt();
 
   if (localStorage.getItem('seyes:sidebar') === '0') app.classList.add('no-sidebar');
 }
