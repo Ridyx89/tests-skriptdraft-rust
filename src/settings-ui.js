@@ -1126,7 +1126,7 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
     h('button', { class: 'set-prof-btn danger', type: 'button', onclick: resetAll }, icon('RotateCcw'), h('span', {}, 'Tout réinitialiser')));
   const navWrap = h('div', { class: 'set-navwrap' }, searchBox, nav, profile);
   const body = h('div', { class: 'set-layout' }, navWrap, pane);
-  const navToggle = h('button', { type: 'button', class: 'btn set-navtoggle', onclick: () => body.classList.toggle('nav-open') }, '☰ Rubriques');
+  const navToggle = h('button', { type: 'button', class: 'btn set-navtoggle', onclick: () => body.classList.toggle('nav-open') }, '☰ Catégories');
   body.prepend(navToggle);
   nav.addEventListener('click', () => body.classList.remove('nav-open'));
 

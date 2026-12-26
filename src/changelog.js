@@ -3,10 +3,10 @@ export const APP_VERSION = '1.5.0';
 export const CHANGELOG = [
   {
     version: '1.5.0',
-    date: '2026-12-22',
-    title: 'Corrections de saisie, de correction orthographique et de sauvegarde',
-    titleEn: 'Typing, spell checking and saving fixes',
-    titleEs: 'Correcciones de escritura, ortografía y guardado',
+    date: '2026-12-26',
+    title: 'Moteur repensé, comptes Skript, audio et chiffrement',
+    titleEn: 'Redesigned engine, Skript accounts, audio and encryption',
+    titleEs: 'Motor rediseñado, cuentas Skript, audio y cifrado',
     sections: [
       {
         kind: 'new',
@@ -43,6 +43,7 @@ export const CHANGELOG = [
           'Barre d’outils : la catégorie d’Écouter et Dicter s’appelle « Audio ».',
           'Le survol des matières et des sous-dossiers utilise la même animation que celui des cours.',
           'Plein écran : IA, Fichier, Imprimer et PDF gardent leur texte.',
+          'Paramètres en fenêtre étroite : le bouton « Rubriques » s’appelle désormais « Catégories ».',
           'Le crayon lisse les tracés et suit la pression du stylet.',
           'La fenêtre s’ouvre agrandie.',
           'Bas de la barre latérale regroupé dans les menus « Ce cours » et « Plus ».',
@@ -60,6 +61,7 @@ export const CHANGELOG = [
         kind: 'fixed',
         items: [
           'Démarrage bloqué à 96 % quand le dernier cours était chiffré.',
+          'La liste des catégories glisse maintenant depuis le bord de la fenêtre des Paramètres, en fondu, sans jamais la dépasser.',
           'La fenêtre « Nouveau chapitre » ne peut plus s’ouvrir plusieurs fois avec la touche Entrée.',
           'La pastille grise de l’onglet actif et son glissement sont revenus.',
           'Fenêtre étroite : le texte du bouton « Rubriques » est centré.',
@@ -75,7 +77,7 @@ export const CHANGELOG = [
           'La dernière ligne de la page est de nouveau utilisable.',
           'Le volet de correction garde sa position après une action.',
           'Favoris : bonnes icônes, menus à côté du bouton et fermeture au second clic.',
-          'Traductions manquantes en anglais et en espagnol.',
+          'Traductions manquantes en anglais et en espagnol corrigées.',
         ],
       },
     ],

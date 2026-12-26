@@ -125,6 +125,7 @@ const DICT = {
 // [expression, anglais, espagnol] — chaque valeur est une chaîne avec $1, $2… ou une fonction (m, T) où T traduit un fragment.
 const PLUR = (n, one, many) => (n === '1' ? one : many);
 const PATTERNS = [
+  [/^☰ Catégories$/, '☰ Categories', '☰ Categorías'],
   [/^Compte$/, 'Account', 'Cuenta'],
   [/^Se connecter$/, 'Sign in', 'Iniciar sesión'],
   [/^Créer mon compte$/, 'Create my account', 'Crear mi cuenta'],
