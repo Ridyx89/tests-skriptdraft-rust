@@ -1,4 +1,4 @@
-import { passwordField } from './password.js';
+import { passwordField, ruleList } from './password.js';
 import { h, openModal, field as baseField, toast, confirmModal, promptModal } from './modal.js';
 import { icon } from './toolbar.js';
 import { getSettings, onSettings, updateSettings as realUpdate, ACCENTS, DEFAULTS } from './settings.js';
@@ -764,9 +764,11 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
       const password = secret.input;
       const go = h('button', { class: 'btn btn-primary' });
       const swap = h('button', { class: 'btn' });
+      const rules = ruleList(password);
       let signup = false;
       const show = () => {
         username.style.display = signup ? '' : 'none';
+        rules.el.style.display = signup ? '' : 'none';
         go.textContent = signup ? 'Créer mon compte' : 'Se connecter';
         swap.textContent = signup ? 'J’ai déjà un compte' : 'Créer un compte';
       };
@@ -776,6 +778,7 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
         show();
       };
       go.onclick = async () => {
+        if (signup && !rules.valid()) return (note.textContent = 'Le mot de passe doit remplir tous les critères.');
         go.disabled = true;
         note.textContent = 'Un instant…';
         try {
@@ -789,9 +792,11 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
         }
         go.disabled = false;
       };
-      password.onkeydown = (e) => e.key === 'Enter' && go.click();
+      password.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') go.click();
+      });
       show();
-      box.replaceChildren(h('div', { style: 'display:flex; flex-direction:column; gap:14px; width:100%;' }, username, mail, secret.el, go, swap, note));
+      box.replaceChildren(h('div', { style: 'display:flex; flex-direction:column; gap:14px; width:100%;' }, username, mail, secret.el, rules.el, go, swap, note));
     };
     render();
     return box;

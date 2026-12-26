@@ -22,6 +22,15 @@ const RULES = [
   ['Un caractère spécial', (p) => /[^\p{L}\d]/u.test(p)],
 ];
 
+/** Liste des critères, mise à jour pendant la saisie. */
+export function ruleList(input) {
+  const list = h('div', { style: 'font-size:13px; line-height:1.7;' });
+  const update = () => list.replaceChildren(...RULES.map(([text, ok]) => h('div', { style: `color:${ok(input.value) ? '#188038' : 'var(--muted, #777)'}` }, `${ok(input.value) ? '✓' : '○'} ${text}`)));
+  input.addEventListener('input', update);
+  update();
+  return { el: list, valid: () => RULES.every(([, ok]) => ok(input.value)) };
+}
+
 /** Nouveau mot de passe (ou changement si `change`). `check(old)` vérifie l'ancien. */
 window.__skriptNewPassword = (change, check) => new Promise((resolve) => {
   const old = change && passwordField('Ancien mot de passe');

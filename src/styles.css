@@ -1532,9 +1532,9 @@ kbd {
 
 /* listes déroulantes aux couleurs du thème (clair, sombre, AMOLED) */
 select, select::picker(select) { appearance: base-select; }
-select::picker(select) { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 4px; box-shadow: 0 8px 28px rgba(0,0,0,.28); max-height: 320px; }
-select option { background: var(--panel); color: var(--ink); padding: 6px 10px; border-radius: 6px; }
-select option:hover, select option:focus { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); }
+select::picker(select) { background: var(--panel-solid); color: var(--text); border: 1px solid var(--line-strong); border-radius: 10px; padding: 4px; box-shadow: 0 8px 28px rgba(0,0,0,.28); max-height: 320px; }
+select option { background: var(--panel-solid); color: var(--text); padding: 6px 10px; border-radius: 6px; }
+select option:hover, select option:focus { background: color-mix(in srgb, var(--accent) 18%, var(--panel-solid)); }
 select option:checked { color: var(--accent); }
 
 /* la couleur choisie l'emporte sur la coloration automatique du code */
@@ -1543,3 +1543,31 @@ select option:checked { color: var(--accent); }
 /* options des listes : centrées dans leur cadre */
 select option { display: flex; align-items: center; box-sizing: border-box; min-height: 34px; padding-block: 0; line-height: 1; }
 select option::checkmark { align-self: center; }
+
+/* liste fermée : valeur centrée verticalement */
+select { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 32px; padding-block: 0; line-height: 1.2; }
+select::picker-icon { margin-left: auto; align-self: center; }
+
+/* cours avec cadenas : les trois points arrivent en glissant et le cadenas se décale */
+.chapter-row.has-lock .row-actions { display: flex; max-width: 0; overflow: hidden; opacity: 0; transform: translateX(14px); transition: max-width .26s ease, opacity .26s ease, transform .26s ease; }
+.chapter-row.has-lock:hover .row-actions, .chapter-row.has-lock.menu-open .row-actions { max-width: 90px; opacity: 1; transform: none; }
+
+select option:focus { outline: none; }
+
+/* barre du haut sur une fenêtre étroite */
+.topbar .rb-picker { display: none; }
+.topbar.compact .rb-picker { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.topbar.compact .rb-tab, .topbar.compact .rb-pill { display: none !important; }
+.topbar.compact .rb-tabs { overflow: visible; }
+.topbar.compact .top-btn:not(.rb-picker) { font-size: 0; gap: 0; min-width: 36px; padding-inline: 9px; }
+.topbar.compact .top-btn:not(.rb-picker) svg:not(:first-child) { display: none; }
+.topbar.compact .save-state .txt { display: none; }
+.topbar.compact .save-state { min-width: 0; }
+.topbar.tight .crumbs { display: none; }
+.topbar.tight { gap: 4px; padding-inline: 6px; }
+.topbar.tight .save-state, .topbar.tight .spacer, .topbar.tight .rb-utility-btn:not(.ribbon-toggle) { display: none; }
+.topbar.tight .rb-tab-host { flex: 1 1 auto; min-width: 0; }
+.topbar.tight .rb-picker > span { max-width: 80px; overflow: hidden; text-overflow: ellipsis; }
+.topbar.tight .rb-picker > span, .topbar.tight .rb-picker > svg:last-child, .topbar.tight .rb-utility-btn { display: none !important; }
+.topbar.tight .rb-picker { padding-inline: 8px; }
+.topbar.tight .rb-tab-host { flex: 0 0 auto; margin-right: auto; }

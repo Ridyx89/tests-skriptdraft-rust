@@ -31,6 +31,10 @@ export const CHANGELOG = [
       {
         kind: 'changed',
         items: [
+          'Le menu « Ce cours » n’affiche que les actions de mot de passe utiles selon que le cours est protégé ou non.',
+          'Cours avec cadenas : au survol, les trois points apparaissent en fondu et le cadenas se décale en glissant.',
+          'Inscription : les critères du mot de passe se cochent pendant la saisie.',
+          'Fenêtre étroite : les onglets du haut se regroupent dans un menu, et les boutons passent en icônes pour ne plus se chevaucher.',
           'Le crayon lisse les tracés et suit la pression du stylet.',
           'La fenêtre s’ouvre agrandie.',
           'Bas de la barre latérale regroupé dans les menus « Ce cours » et « Plus ».',
@@ -48,6 +52,8 @@ export const CHANGELOG = [
         kind: 'fixed',
         items: [
           'Démarrage bloqué à 96 % quand le dernier cours était chiffré.',
+          'Connexion et inscription : on peut de nouveau écrire dans le champ du mot de passe.',
+          'Listes déroulantes : valeur et options centrées, aux couleurs du thème.',
           'La fenêtre du mot de passe ne s’ouvre plus deux fois.',
           'Saisie des mots de passe.',
           'Mode simplifié : un cours qui ne peut pas être lu n’est plus remplacé par une page vide.',

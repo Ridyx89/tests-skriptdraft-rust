@@ -1,6 +1,7 @@
 import { saveAsTemplate } from './templates.js';
 import { setupOutline } from './outline.js';
 import { setupAudio } from './audio.js';
+import { setupTopbar } from './topbar.js';
 import '../password.js';
 import { APP_VERSION } from '../changelog.js';
 import { LOGO_SVG } from './logo.js';
@@ -81,11 +82,7 @@ export function buildLayout() {
       'div',
       { class: 'side-footer' },
       h('button', { class: 'side-btn primary', onclick: () => newChapter() }, icon('FilePlus'), 'Nouveau chapitre'),
-      h('button', { class: 'side-btn', onclick: (ev) => menu(ev.currentTarget, [
-        { icon: 'Shield', label: 'Protéger la sélection', run: () => protect('selection') },
-        { icon: 'ShieldCheck', label: 'Protéger la feuille', run: () => protect('sheet') },
-        ...(window.__TAURI__ ? [{ icon: 'Lock', label: 'Protéger par mot de passe', run: () => coursePassword('addPassword') }, { icon: 'LockOpen', label: 'Supprimer le mot de passe', run: () => coursePassword('removePassword') }, { icon: 'KeyRound', label: 'Changer le mot de passe', run: () => coursePassword('changePassword') }] : []),
-      ]) }, icon('FileCog'), 'Ce cours'),
+      h('button', { class: 'side-btn', onclick: (ev) => courseMenu(ev.currentTarget) }, icon('FileCog'), 'Ce cours'),
       h('button', { class: 'side-btn', onclick: (ev) => menu(ev.currentTarget, [
         { icon: 'FileUp', label: 'Importer un document', run: () => importDocuments() },
         { icon: 'FolderOpen', label: 'Ouvrir le dossier du classeur', run: () => api.openRoot() },
@@ -251,6 +248,7 @@ export function buildLayout() {
   app.append(sidebar, mainCol);
   setupOutline(sidebar, editorEl);
   setupAudio();
+  setTimeout(setupTopbar, 0);
 
   if (localStorage.getItem('seyes:sidebar') === '0') app.classList.add('no-sidebar');
 }
@@ -275,4 +273,18 @@ async function coursePassword(action) {
   } catch (e) {
     toast(e.message, 'error');
   }
+}
+
+async function courseMenu(anchor) {
+  const { state } = await import('./core.js');
+  let locked = false;
+  if (window.__TAURI__ && state.path) locked = await window.seyes.isLocked(state.path).catch(() => false);
+  const password = !window.__TAURI__ || !state.path ? [] : locked
+    ? [{ icon: 'LockOpen', label: 'Supprimer le mot de passe', run: () => coursePassword('removePassword') }, { icon: 'KeyRound', label: 'Changer le mot de passe', run: () => coursePassword('changePassword') }]
+    : [{ icon: 'Lock', label: 'Protéger par mot de passe', run: () => coursePassword('addPassword') }];
+  menu(anchor, [
+    { icon: 'Shield', label: 'Protéger la sélection', run: () => protect('selection') },
+    { icon: 'ShieldCheck', label: 'Protéger la feuille', run: () => protect('sheet') },
+    ...password,
+  ]);
 }

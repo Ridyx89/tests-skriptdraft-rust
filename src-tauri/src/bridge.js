@@ -180,7 +180,9 @@
       const close = (v) => { box.remove(); resolve(v); };
       ok.onclick = () => close(input.value);
       no.onclick = () => close(null);
-      input.onkeydown = (e) => e.key === 'Enter' && close(input.value);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') close(input.value);
+      });
       box.oncancel = () => close(null);
       box.append(label, input, ' ', ok, ' ', no);
       document.body.append(box);
@@ -244,6 +246,7 @@
     const { key, salt } = await open(file);
     return rawWrite(p, await seal(data, key, salt));
   });
+  api.isLocked = async (p) => !!(await rawRead(p)).skdtEncrypted;
   api.addPassword = async (p) => ((await rawRead(p)).skdtEncrypted ? 'Ce cours a déjà un mot de passe.' : api.togglePassword(p));
   api.removePassword = async (p) => ((await rawRead(p)).skdtEncrypted ? api.togglePassword(p) : 'Ce cours n’a pas de mot de passe.');
   api.changePassword = (p) => serial(async () => {
