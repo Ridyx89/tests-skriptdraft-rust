@@ -8,7 +8,7 @@ import { getSettings } from '../settings.js';
 const label = (button, name, text) => button.replaceChildren(icon(name), h('span', {}, t(text)));
 
 export function setupAudio() {
-  const tools = h('div', { class: 'rb-row' });
+  const tools = h('div', { class: 'rb-items' });
   let recorder = null;
 
   const read = h('button', { class: 'tb-btn big', title: t('Lit la sélection, ou tout le chapitre') }, icon('Volume2'), h('span', {}, t('Écouter')));
@@ -37,7 +37,7 @@ export function setupAudio() {
   tools.append(read);
   const place = (tries = 0) => {
     const home = document.querySelector('.rb-pane');
-    if (home) home.append(h('div', { class: 'rb-group' }, tools));
+    if (home) home.append(h('div', { class: 'rb-group' }, tools, h('div', { class: 'rb-label' }, t('Audio'))));
     else if (tries < 50) setTimeout(() => place(tries + 1), 100);
   };
   place();

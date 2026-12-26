@@ -40,7 +40,20 @@ export function folderDefaults(dir) {
   return {};
 }
 
+let creating = false;
 export async function newChapter(dirPath) {
+  // une seule fenêtre : Entrée redéclenchait le bouton resté actif derrière elle
+  if (creating) return;
+  creating = true;
+  document.activeElement?.blur?.();
+  try {
+    await createNewChapter(dirPath);
+  } finally {
+    creating = false;
+  }
+}
+
+async function createNewChapter(dirPath) {
   const dir = dirPath || state.targetDir || (state.path && !state.external ? dirOf(state.path) : null) || state.root;
   const dn = flat.get(dir)?.node.name;
   const tpl = await pickTemplate();
