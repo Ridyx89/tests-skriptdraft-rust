@@ -1,3 +1,5 @@
+import { isBlocked } from './feature-lock.js';
+import { api } from './app/core.js';
 import { passwordField, ruleList } from './password.js';
 import { h, openModal, field as baseField, toast, confirmModal, promptModal } from './modal.js';
 import { icon } from './toolbar.js';
@@ -456,7 +458,7 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
   tabs.revision = () => {
     const box = h('div', { class: 'set-body' });
     const sync = h('div', { class: 'path-box' }, h('code', {}, 'Détection du dossier…'));
-    window.seyes.syncInfo().then((i) => {
+    api.syncInfo().then((i) => {
       sync.replaceChildren(h('code', {}, i.dir), i.synced ? h('span', { class: 'badge current-ver' }, i.provider || 'Lecteur réseau') : h('span', { class: 'badge' }, 'Dossier local'));
     }).catch(() => {});
     box.append(
@@ -499,7 +501,7 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
       const a = await ask(target, adjusted);
       if (!a) return;
       try {
-        await window.seyes.setStorage(dir, a === 'yes');
+        await api.setStorage(dir, a === 'yes');
         toast('Emplacement modifié ✓');
         if (onStorageChange) await onStorageChange();
         draw();
@@ -514,10 +516,10 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
         field('Dossier actuel', h('div', { class: 'path-box' }, h('code', {}, st.dir), st.isDefault ? h('span', { class: 'badge' }, 'Par défaut') : null)),
         h('div', { class: 'row-gap' },
           h('button', { class: 'top-btn primary', type: 'button', onclick: async () => {
-            const choice = await window.seyes.chooseStorage();
+            const choice = await api.chooseStorage();
             if (choice) apply(choice.dir, choice.adjusted ? choice.picked : '');
           } }, icon('FolderCog'), 'Changer le dossier…'),
-          h('button', { class: 'top-btn', type: 'button', onclick: () => window.seyes.openStorage() }, icon('FolderOpen'), 'Ouvrir'),
+          h('button', { class: 'top-btn', type: 'button', onclick: () => api.openStorage() }, icon('FolderOpen'), 'Ouvrir'),
           st.isDefault ? null : h('button', { class: 'top-btn', type: 'button', onclick: () => apply(null) }, icon('RotateCcw'), 'Emplacement par défaut')
         ),
         h('p', { class: 'set-note' }, `Emplacement par défaut : ${st.defaultDir}`)
@@ -617,11 +619,11 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
       h('p', { class: 'set-note' }, `L’assistant utilise l’API de ${providerName}. Crée une clé sur `, h('a', { href: '#', onclick: (e) => (e.preventDefault(), window.seyes.openExternal(`https://${keyUrl}`)) }, keyUrl), ` puis colle-la ici. Ton texte est envoyé à ${providerName} quand tu utilises l’assistant.`),
       field(`Clé API ${providerName}`, h('div', { class: 'row-gap grow' }, keyIn, h('button', { class: 'top-btn primary', type: 'button', onclick: async () => {
         if (!keyIn.value.trim()) return;
-        await window.seyes.aiSetKey(keyIn.value.trim());
+        await api.aiSetKey(keyIn.value.trim());
         keyIn.value = '';
         toast('Clé enregistrée ✓');
         refresh();
-      } }, 'Enregistrer'), h('button', { class: 'top-btn', type: 'button', onclick: async () => (await window.seyes.aiSetKey(''), toast('Clé supprimée'), refresh()) }, 'Supprimer'))),
+      } }, 'Enregistrer'), h('button', { class: 'top-btn', type: 'button', onclick: async () => (await api.aiSetKey(''), toast('Clé supprimée'), refresh()) }, 'Supprimer'))),
       status,
       h('div', { class: 'row-gap' }, h('button', { class: 'top-btn', type: 'button', onclick: async () => {
         try {
@@ -657,7 +659,7 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
         report = raw ? JSON.stringify(raw, (k, v) => (typeof v === 'string' && !/^[\w.:-]{0,24}$/.test(v) ? '…' : v)) : '';
       } catch (_) {}
       try {
-        status.textContent = await window.seyes.sendBug({ title: title.value, description: description.value, contact: contact.value, report });
+        status.textContent = await api.sendBug({ title: title.value, description: description.value, contact: contact.value, report });
       } catch (e) {
         status.textContent = e.message;
         send.disabled = false;
@@ -685,11 +687,11 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
     const box = h('div', { class: 'set-body' });
     const note = h('p', { class: 'set-note' });
     const render = async () => {
-      const email = await window.seyes.accountEmail();
+      const email = await api.accountEmail();
       if (email) {
         const out = h('button', { class: 'btn' }, 'Se déconnecter');
         out.onclick = async () => {
-          await window.seyes.accountLogout();
+          await api.accountLogout();
           note.textContent = '';
           render();
         };
@@ -705,11 +707,11 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
           button.disabled = false;
         };
         const load = async () => {
-          const items = await window.seyes.syncList();
+          const items = await api.syncList();
           list.replaceChildren(...items.map((t) => {
             const get = h('button', { class: 'btn' }, `Recevoir « ${t.name} »`);
             get.onclick = () => run(get, async () => {
-              await window.seyes.syncReceive(t.id, t.name);
+              await api.syncReceive(t.id, t.name);
               await (await import('./app/library.js')).refreshLibrary();
               await load();
               return 'Cours reçu dans le classeur actif.';
@@ -722,7 +724,7 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
           const { state } = await import('./app/core.js');
           if (!state.path) return 'Ouvre d’abord un cours.';
           await (await import('./app/document.js')).saveNow();
-          await window.seyes.syncSend(state.path);
+          await api.syncSend(state.path);
           await load();
           return 'Envoyé. Reçois-le depuis ton autre appareil.';
         });
@@ -734,17 +736,17 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
           if (!state.path) return 'Ouvre d’abord un cours.';
           if (!friend.value) return 'Ajoute d’abord un ami sur le site.';
           await (await import('./app/document.js')).saveNow();
-          await window.seyes.syncSend(state.path, friend.value);
+          await api.syncSend(state.path, friend.value);
           return 'Cours envoyé à ton ami.';
         });
         const loadShared = async () => {
-          const friends = await window.seyes.shareList('friends');
+          const friends = await api.shareList('friends');
           friend.replaceChildren(...(friends.length ? friends.map((f) => h('option', { value: f.id }, f.username)) : [h('option', { value: '' }, 'Aucun ami pour l’instant')]));
-          const received = await window.seyes.shareList('transfers');
+          const received = await api.shareList('transfers');
           inbox.replaceChildren(...received.map((t) => {
             const get = h('button', { class: 'btn' }, `Recevoir « ${t.name} » de ${t.from}`);
             get.onclick = () => run(get, async () => {
-              await window.seyes.syncReceive(t.id, t.name, true);
+              await api.syncReceive(t.id, t.name, true);
               await (await import('./app/library.js')).refreshLibrary();
               await loadShared();
               return 'Cours reçu dans le classeur actif.';
@@ -792,7 +794,7 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
         go.disabled = true;
         note.textContent = 'Un instant…';
         try {
-          const message = await window.seyes.accountPassword(mail.value, password.value, signup ? username.value : null);
+          const message = await api.accountPassword(mail.value, password.value, signup ? username.value : null);
           note.textContent = message;
           if (message) signup = false;
           else return render();
@@ -1158,7 +1160,7 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
   };
   const title = h('div', { class: 'set-title' }, h('span', {}, 'Paramètres'), previewBtn);
   openModal({ title, body, size: 'xl', onClose: () => { document.removeEventListener('keydown', onKey, true); if (observer) observer.disconnect(); stopPreview(); rerender = () => {}; }, actions: [{ label: 'Fermer', primary: true, run: (close) => close(null) }] });
-  show(initialTab);
+  show(isBlocked(`tab:${TABS.find((x) => x[0] === initialTab)?.[1]}`) ? TABS.find((x) => !isBlocked(`tab:${x[1]}`))?.[0] || initialTab : initialTab);
 }
 
 

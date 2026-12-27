@@ -1,3 +1,4 @@
+import { blocked } from '../feature-lock.js';
 import { api, editor, state } from './core.js';
 import { closePopover } from '../toolbar.js';
 import { docxToHtml, exportDocx, exportMarkdown, exportText, markdownToHtml, textToHtml } from '../io.js';
@@ -88,6 +89,7 @@ export const openFile = importDocuments;
 export const IMPORTABLE = /\.(skdt|cahier|docx|pdf|txt|md|markdown)$/i;
 
 export async function saveCopy() {
+  if (blocked('save-copy')) return;
   if (!needDoc()) return;
   await saveNow();
   const p = await api.saveDialog({ defaultName: exportName(), ext: 'skdt', label: 'Cours Skript', data: JSON.stringify(snapshot()) });
@@ -162,6 +164,7 @@ export async function printDoc() {
 }
 
 export async function exportWord() {
+  if (blocked('export-docx')) return;
   if (!needDoc()) return;
   try {
     const g = pageGeometry(state.page);
@@ -175,12 +178,14 @@ export async function exportWord() {
 }
 
 export async function exportMd() {
+  if (blocked('export-md')) return;
   if (!needDoc()) return;
   const p = await api.saveDialog({ defaultName: exportName(), ext: 'md', label: 'Markdown', data: exportMarkdown(editor.getHTML()) });
   if (p) toast('Markdown exporté ✓');
 }
 
 export async function exportTxt() {
+  if (blocked('export-txt')) return;
   if (!needDoc()) return;
   const p = await api.saveDialog({ defaultName: exportName(), ext: 'txt', label: 'Texte brut', data: exportText(editor.getJSON(), state.name) });
   if (p) toast('Texte exporté ✓');
@@ -199,6 +204,7 @@ export function initImportExport() {
   });
 
   window.addEventListener('drop', async (e) => {
+    if (e.dataTransfer?.files?.length && blocked('drop-file')) return e.preventDefault();
     document.body.classList.remove('drop-file');
     const all = [...(e.dataTransfer?.files || [])];
     const files = all.filter((f) => IMPORTABLE.test(f.name));

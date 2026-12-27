@@ -1,3 +1,4 @@
+import { overlaySettings, onLocks } from './feature-lock.js';
 export const ACCENTS = [
   ['Violet', '#7c3aed', '#ec4899'],
   ['Bleu', '#2f5bea', '#06b6d4'],
@@ -110,9 +111,15 @@ function merge(base, patch) {
   return out;
 }
 
-export const getSettings = () => current;
+export const getSettings = () => overlaySettings(current);
 export const localeOf = () => ({ en: 'en-GB', es: 'es-ES' }[current.language] || 'fr-FR');
 export const onSettings = (fn) => (listeners.add(fn), () => listeners.delete(fn));
+// un blocage qui change agit comme un changement de réglage
+onLocks(() => {
+  applyTheme();
+  listeners.forEach((f) => f(getSettings()));
+  window.dispatchEvent(new Event('seyes:settings'));
+});
 
 export async function loadSettings() {
   let saved = {};
@@ -134,7 +141,7 @@ export async function updateSettings(patch) {
   } catch (e) {
     console.error('settings', e);
   }
-  listeners.forEach((f) => f(current));
+  listeners.forEach((f) => f(getSettings()));
   return current;
 }
 

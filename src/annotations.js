@@ -1,3 +1,4 @@
+import { blocked, isBlocked } from './feature-lock.js';
 import { h } from './modal.js';
 import { icon } from './toolbar.js';
 import { showContextMenu } from './ctxmenu.js';
@@ -51,6 +52,7 @@ export function createAnnotations({ paper, getPages, getZoom, onChange, canEdit 
     del.addEventListener('click', () => remove(n.id));
 
     bar.addEventListener('pointerdown', (e) => {
+      if (blocked('annotation-drag')) return;
       if (!canEdit()) return;
       e.preventDefault();
       bar.setPointerCapture(e.pointerId);
@@ -172,6 +174,7 @@ export function createAnnotations({ paper, getPages, getZoom, onChange, canEdit 
     true
   );
   paper.addEventListener('dblclick', (e) => {
+    if (isBlocked('annotation-dblclick')) return;
     if (!canEdit() || e.target.closest('.note')) return;
     const p = pointToPage(e.clientX, e.clientY);
     if (!inSideMargin(p)) return;

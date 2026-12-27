@@ -342,4 +342,3 @@ export function buildToolbar({ root, tablebar, editor, actions }) {
     setFontValue: (f) => (fontSel.value = f),
   };
 }
-

@@ -1,3 +1,4 @@
+import { blocked } from '../feature-lock.js';
 import { insertImageFiles, PAGE } from '../editor.js';
 import { closePopover, icon, popover } from '../toolbar.js';
 import { confirmModal, h, promptModal, toast } from '../modal.js';
@@ -7,6 +8,7 @@ import { openDrawing } from '../drawing.js';
 import { openMathDialog } from '../math-dialog.js';
 
 export function pickImage() {
+  if (blocked('pick-image')) return;
   const input = h('input', { type: 'file', accept: 'image/*', multiple: 'true' });
   input.addEventListener('change', async () => {
     const files = [...input.files];
@@ -20,6 +22,7 @@ export function pickImage() {
 }
 
 export async function insertMath(prefill) {
+  if (blocked('math-new')) return;
   const { from, to, empty } = editor.state.selection;
   const selected = empty ? '' : editor.state.doc.textBetween(from, to, ' ');
   const res = await openMathDialog({ latex: prefill || selected, block: false });
@@ -33,6 +36,7 @@ export async function insertMath(prefill) {
 }
 
 export async function editMath({ latex, pos, block }) {
+  if (blocked('math-edit')) return;
   const res = await openMathDialog({ latex, block, editing: true });
   if (!res) return editor.chain().focus().setTextSelection(Math.min(pos + 1, editor.state.doc.content.size)).run();
   const chain = editor.chain().setNodeSelection(pos);
@@ -55,12 +59,14 @@ export async function editMath({ latex, pos, block }) {
 export const linePx = () => (PAGE.LINE * 96) / 25.4;
 
 export async function newDrawing(tool) {
+  if (blocked('drawing-new')) return;
   const res = await openDrawing({ tool, linePx: linePx() });
   editor.commands.focus();
   if (res && !res.delete) editor.chain().focus().insertDrawing({ svg: res.svg, w: res.w, h: res.h }).run();
 }
 
 export async function editDrawingAt(pos) {
+  if (blocked('drawing-edit')) return;
   const node = editor.state.doc.nodeAt(pos);
   if (!node || node.type.name !== 'drawing') return;
   const res = await openDrawing({ svg: node.attrs.svg, w: node.attrs.w, h: node.attrs.h, linePx: linePx(), editing: true, tool: 'select' });
@@ -82,6 +88,7 @@ export const editDrawing = () => {
 };
 
 export function fractionPopover(anchor) {
+  if (blocked('fraction')) return;
   const top = h('input', { class: 'input sm', placeholder: 'Haut (numérateur)', spellcheck: 'false' });
   const bottom = h('input', { class: 'input sm', placeholder: 'Bas (dénominateur)', spellcheck: 'false' });
   const prev = h('div', { class: 'frac-preview' });
@@ -157,11 +164,13 @@ export async function insertLink() {
 }
 
 export function insertDate() {
+  if (blocked('date')) return;
   const t = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   editor.chain().focus().insertContent(t.charAt(0).toUpperCase() + t.slice(1)).run();
 }
 
 export function insertToc() {
+  if (blocked('toc')) return;
   if (editor.schema.nodes.tableOfContents) {
     editor.chain().focus().insertContent([{ type: 'tableOfContents' }, { type: 'paragraph' }]).run();
     return;
@@ -174,6 +183,7 @@ export function insertToc() {
 }
 
 export function changeCase(mode) {
+  if (blocked(`case:${mode}`)) return;
   const { from, to, empty } = editor.state.selection;
   if (empty) return toast('Sélectionne du texte d\'abord');
   const conv = (t) => {

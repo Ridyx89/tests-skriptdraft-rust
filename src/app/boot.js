@@ -1,3 +1,4 @@
+import { isBlocked, startLockSync } from '../feature-lock.js';
 import { APP_VERSION } from '../changelog.js';
 import { WELCOME_HTML } from './welcome-content.js';
 import { api, editor, setAppInfo, state } from './core.js';
@@ -107,7 +108,7 @@ export async function boot() {
     const np = norm(p);
     return all.find((f) => np.endsWith('/' + norm(toRel(f)))) || p;
   };
-  const last = resolveLast(localStorage.getItem(lastKey()));
+  const last = isBlocked('reopen-last') ? null : resolveLast(localStorage.getItem(lastKey()));
   applyOnline();
   const asked = new Promise((resolve) => window.addEventListener('skript:password', resolve, { once: true }));
   const first = pending || (last && all.includes(last) ? last : all[0]);
@@ -116,6 +117,7 @@ export async function boot() {
   splash.end('dernier cours');
 
   
+  startLockSync(api);
   splash.begin('finalisation', 'interface prête');
   splash.end('finalisation');
   splash.finish();
@@ -127,6 +129,6 @@ export async function boot() {
   if (s.lastSeenVersion !== APP_VERSION) {
     const upgrade = s.lastSeenVersion || wasUser;
     await updateSettings({ lastSeenVersion: APP_VERSION });
-    if (upgrade) openWhatsNew(APP_VERSION);
+    if (upgrade && !isBlocked('whats-new')) openWhatsNew(APP_VERSION);
   }
 }

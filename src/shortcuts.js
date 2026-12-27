@@ -1,3 +1,4 @@
+import { isBlocked, notice } from './feature-lock.js';
 const NAMES = { ' ': 'Espace', arrowup: 'Haut', arrowdown: 'Bas', arrowleft: 'Gauche', arrowright: 'Droite', escape: 'Echap', enter: 'Entrée', tab: 'Tab', backspace: 'Retour', delete: 'Suppr' };
 
 export function eventToCombo(e) {
@@ -41,6 +42,7 @@ export function createShortcuts(defs, getCustom, canRunEditorOnly) {
     if (d.editorOnly && !canRunEditorOnly()) return;
     e.preventDefault();
     e.stopPropagation();
+    if (isBlocked(`shortcut:${d.id}`)) return notice();
     d.run();
   }
   document.addEventListener('keydown', onKey, true);

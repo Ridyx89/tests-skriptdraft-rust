@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('seyes', {
+  appStatus: () => ipcRenderer.invoke('app:status'),
   listLibrary: () => ipcRenderer.invoke('lib:list'),
   createFolder: (parent, name) => ipcRenderer.invoke('lib:createFolder', parent, name),
   createChapter: (parent, name, content) => ipcRenderer.invoke('lib:createChapter', parent, name, content),

@@ -1,10 +1,11 @@
+import { guardApi } from '../feature-lock.js';
 import { APP_VERSION } from '../changelog.js';
 import { defaultPage } from '../format.js';
 import { installMock } from '../mock.js';
 
 installMock();
 
-export const api = window.seyes;
+export const api = guardApi(window.seyes);
 
 export const state = {
   path: null,

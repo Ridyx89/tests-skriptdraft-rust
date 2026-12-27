@@ -1,3 +1,4 @@
+import { blocked, isBlocked } from './feature-lock.js';
 import { t } from './i18n.js';
 import { AutoCorrect } from './autocorrect.js';
 import { SpellFlash } from './spellcheck.js';
@@ -564,6 +565,11 @@ const ImageDrop = Extension.create({
           handlePaste: (_view, event) => {
             const cd = event.clipboardData;
             const files = cd?.files;
+            if (files?.length && blocked('paste-image')) return true;
+            if (!files?.length && cd?.getData('text/html') && isBlocked('paste-rich')) {
+              _view.pasteText(cd.getData('text/plain'));
+              return true;
+            }
             
             const hasText = !!(cd && (cd.getData('text/html') || cd.getData('text/plain')));
             if (files && files.length && !hasText) {
@@ -576,6 +582,7 @@ const ImageDrop = Extension.create({
             const files = event.dataTransfer?.files;
             if (files && files.length) {
               event.preventDefault();
+              if (blocked('drop-image')) return true;
               const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
               return insertFiles(files, coords?.pos);
             }

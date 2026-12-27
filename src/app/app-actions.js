@@ -1,3 +1,4 @@
+import { blocked } from '../feature-lock.js';
 import { ai, appInfo, editor, spellPanel, state, toolbar } from './core.js';
 import { closeDoc, openPath, saveNow } from './document.js';
 import { defs, shortcuts } from './shortcuts-setup.js';
@@ -8,6 +9,7 @@ import { toast } from '../modal.js';
 import { listIndentRoom } from '../extensions.js';
 
 export const cycleTheme = () => {
+  if (blocked('theme')) return;
   const order = ['light', 'dark', 'amoled'];
   const next = order[(order.indexOf(getSettings().mode) + 1) % order.length];
   updateSettings({ mode: next });
@@ -15,6 +17,7 @@ export const cycleTheme = () => {
 };
 
 export const indentMore = () => {
+  if (blocked('indent')) return;
   if ((editor.isActive('taskItem') || editor.isActive('listItem')) && !listIndentRoom(editor.view)) return;
   const c = editor.chain().focus();
   if (editor.isActive('taskItem')) c.sinkListItem('taskItem').run();
@@ -23,6 +26,7 @@ export const indentMore = () => {
 };
 
 export const indentLess = () => {
+  if (blocked('outdent')) return;
   const c = editor.chain().focus();
   if (editor.isActive('taskItem')) c.liftListItem('taskItem').run();
   else if (editor.isActive('listItem')) c.liftListItem('listItem').run();

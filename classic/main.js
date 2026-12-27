@@ -1,3 +1,7 @@
+// des fonctions sont bloquées : seule l'interface principale sait les appliquer
+try {
+  if (JSON.parse(localStorage.getItem('skript:locks') || '[]').length) location.replace('./index.html');
+} catch (_) {}
 import { api } from './api.js';
 import './styles.css';
 import { EditorState } from '@tiptap/pm/state';

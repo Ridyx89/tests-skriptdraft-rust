@@ -555,3 +555,8 @@ html[data-anim] .cp-recent .swatch.mini:hover, .cp-recent .swatch.mini:hover { t
 .modal:has(.plot-form) { width: min(760px, 94vw) !important; max-width: none !important; }
 .plot-form { min-width: 0; }
 .plot-grid .input, .plot-row .input { width: 100%; min-width: 0; }
+
+
+/* 1.5.1 : fonctions bloquées depuis le site */
+[data-feat-locked] { opacity: .35 !important; filter: grayscale(1) !important; cursor: not-allowed !important; }
+.feat-notice { position: fixed; left: 50%; bottom: 46px; transform: translateX(-50%); z-index: 100000; padding: 9px 16px; border-radius: 10px; background: #1b2333; color: #fff; font-size: 13px; box-shadow: 0 8px 24px rgba(0, 0, 0, .3); pointer-events: none; }

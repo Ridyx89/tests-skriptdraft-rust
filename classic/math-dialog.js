@@ -136,4 +136,3 @@ export function openMathDialog({ latex = '', block = false, editing = false }) {
     }, 30);
   });
 }
-

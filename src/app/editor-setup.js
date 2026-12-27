@@ -1,3 +1,4 @@
+import { guardEditor } from '../feature-lock.js';
 import { editorHooks } from './features-140.js';
 import { docLanguage } from './spell-lang.js';
 import { ai, aiHost, ann, editor, setAi, setAnn, setEditor, setSpellPanel, state, toolbar } from './core.js';
@@ -43,6 +44,7 @@ export function initEditor() {
     ...editorHooks,
   }));
 
+  guardEditor(editor);
   window.__editor = editor;
 
   setAnn(createAnnotations({

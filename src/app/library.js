@@ -1,3 +1,4 @@
+import { blocked } from '../feature-lock.js';
 import { api, colorFor, state } from './core.js';
 import { baseOf, dirOf, inside, sepOf } from './paths.js';
 import { deleteItem, newChapter, newFolder, renameItem, renderClasseurBtn, subjectSettings } from './library-actions.js';
@@ -165,6 +166,7 @@ export async function stepNode(node, dir) {
 export function attachDnd(row, node) {
   row.draggable = true;
   row.addEventListener('dragstart', (e) => {
+    if (blocked('tree-drag')) return e.preventDefault();
     dragNode = node;
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', node.path);

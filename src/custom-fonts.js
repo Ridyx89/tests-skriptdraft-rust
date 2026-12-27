@@ -1,4 +1,5 @@
 // Polices personnalisées : polices installées sous Windows (Verdana, Segoe UI…) ou fichier de police (.ttf, .otf, .woff, .woff2).
+import { blocked } from './feature-lock.js';
 import { h, openModal, promptModal, toast } from './modal.js';
 import { customFontId, FONTS, registerCustomFonts } from './fonts.js';
 import { getSettings, updateSettings } from './settings.js';
@@ -93,6 +94,7 @@ async function systemFonts() {
 }
 
 export function openAddFontDialog() {
+  if (blocked('add-font')) return;
   const search = h('input', { class: 'input', type: 'search', placeholder: 'Rechercher ou saisir le nom d’une police (Verdana, Segoe UI…)', spellcheck: 'false' });
   const list = h('div', { class: 'font-add-list' }, h('div', { class: 'cs-empty' }, 'Chargement des polices…'));
   const mine = h('div', { class: 'font-add-mine' });

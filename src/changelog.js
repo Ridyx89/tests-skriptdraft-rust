@@ -1,6 +1,17 @@
-export const APP_VERSION = '1.5.0';
+export const APP_VERSION = '1.5.1b1';
 
 export const CHANGELOG = [
+  {
+    version: '1.5.1b1',
+    date: '2026-12-27',
+    title: 'Blocage des fonctionnalités depuis le site (bêta)',
+    titleEn: 'Feature blocking from the website (beta)',
+    titleEs: 'Bloqueo de funciones desde la web (beta)',
+    sections: [
+      { kind: 'new', items: ['Chaque fonctionnalité peut être bloquée depuis le panel admin du site ; elle apparaît alors grisée dans l’application.', 'La liste des blocages est gardée hors connexion et relue toutes les 2 minutes.'] },
+      { kind: 'changed', items: ['Les anciens blocages par groupe (IA, synchronisation, audio, dessin, export) sont maintenant réellement appliqués.'] },
+    ],
+  },
   {
     version: '1.5.0',
     date: '2026-12-26',

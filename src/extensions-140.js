@@ -3,6 +3,7 @@
 //   HeadingNumbering (numérotation des titres), TableExtras (bordures, alignement vertical,
 //   colonnes égales), ParagraphIndents (retraits au millimètre), Revision (mode révision),
 //   TypewriterFocus (mode machine à écrire), ClipboardWatch (historique), ExtraTyping (flèches, exposants, indices).
+import { isBlocked } from './feature-lock.js';
 import { Node, Mark, Extension, mergeAttributes } from '@tiptap/core';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
@@ -218,7 +219,7 @@ export const WikiLink = Node.create({
     let open = false;
     const detect = (state) => {
       const { selection } = state;
-      if (!selection.empty) return null;
+      if (isBlocked('wikilink') || !selection.empty) return null;
       const $f = selection.$from;
       if (!$f.parent.isTextblock) return null;
       const before = $f.parent.textBetween(0, $f.parentOffset, undefined, '\ufffc');

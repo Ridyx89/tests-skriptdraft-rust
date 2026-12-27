@@ -736,6 +736,12 @@ const MIRROR_CHANNELS = new Set(['lib:createFolder', 'lib:createChapter', 'lib:r
     baseHandle(channel, MIRROR_CHANNELS.has(channel) ? async (...a) => { const r = await fn(...a); reachCache.at = 0; scheduleMirror(); return r; } : fn);
 }
 
+ipcMain.handle('app:status', async () => {
+  const r = await fetch('https://web.skript-apps.workers.dev/api/app/status/skript-draft');
+  if (!r.ok) throw new Error(`Statut ${r.status}`);
+  return r.json();
+});
+
 ipcMain.handle('lib:list', () => listLibrary());
 
 ipcMain.handle('lib:createFolder', async (_e, parentPath, name) => {

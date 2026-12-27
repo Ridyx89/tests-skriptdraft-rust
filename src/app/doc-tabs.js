@@ -1,4 +1,5 @@
 // Onglets de documents ouverts : navigation multi-cours (aperçu / épinglage, ctrl+Tab, restauration).
+import { isBlocked } from '../feature-lock.js';
 import { api, colorFor, state } from './core.js';
 import { closeDoc, openPath, saveNow } from './document.js';
 import { flat, fromRel, renderTree, toRel } from './library.js';
@@ -62,6 +63,7 @@ export function pinTab(path = state.path) {
 }
 
 function register(path, preview) {
+  if (isBlocked('multi-tabs')) list = list.filter((x) => x.path === path);
   let t = list.find((x) => x.path === path);
   if (t) {
     if (!preview) t.pinned = true;

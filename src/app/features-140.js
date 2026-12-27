@@ -1,5 +1,6 @@
 // Skript Draft 1.4.0 — fonctions transversales : révision, statistiques, temps de rédaction, liens [[ ]],
 // rétroliens, presse-papiers, règle, capture d'écran, caches de révision par IA.
+import { isBlocked } from '../feature-lock.js';
 import { fmtDuration, readSeconds } from '../timefmt.js';
 import { api, editor, state } from './core.js';
 import { h, toast } from '../modal.js';
@@ -330,7 +331,7 @@ export function initFeatures140() {
   setInterval(() => {
     const active = lastActivity && Date.now() - lastActivity < 60000;
     if (active && state.path && !state.readOnly) {
-      writeSec++;
+      if (!isBlocked('write-timer')) writeSec++;
       if (state.data) state.data.writeSec = writeSec;
     }
     if (wasActive && !active && state.data) markDirty(); // enregistre la durée à la mise en pause

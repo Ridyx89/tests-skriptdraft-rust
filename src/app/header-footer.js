@@ -1,3 +1,4 @@
+import { blocked, isBlocked } from '../feature-lock.js';
 import { PAGE } from '../editor.js';
 import { ann, state, editor } from './core.js';
 import { h, openModal } from '../modal.js';
@@ -6,6 +7,7 @@ import { paper } from './layout.js';
 import { setPage } from './pages.js';
 
 export function headerFooterDialog() {
+  if (blocked('header-footer')) return;
   if (!needDoc()) return;
   const p = state.page;
   const inp = (v) => h('input', { class: 'input', type: 'text', value: v || '', spellcheck: 'false' });
@@ -52,7 +54,7 @@ export function headerFooterDialog() {
 
 export function initHeaderFooter() {
   paper.addEventListener('dblclick', (e) => {
-    if (!state.path || e.target.closest('.note')) return;
+    if (isBlocked('hf-dblclick') || !state.path || e.target.closest('.note')) return;
     const pt = ann.pointToPage(e.clientX, e.clientY);
     const textBottom = PAGE.TOP + PAGE.LINE * PAGE.LINES;
     if (pt.x >= 0 && pt.x <= PAGE.W && (pt.y < PAGE.TOP - 1 || pt.y > textBottom + 1)) {

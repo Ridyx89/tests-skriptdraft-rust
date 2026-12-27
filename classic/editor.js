@@ -324,4 +324,3 @@ export function createEditor({ element, onUpdate, onSelection, onPages, onMathCl
     onTransaction: ({ editor }) => onSelection(editor),
   });
 }
-

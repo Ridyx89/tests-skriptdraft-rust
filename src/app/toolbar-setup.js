@@ -1,3 +1,4 @@
+import { blocked } from '../feature-lock.js';
 import { FONTS as FONTS_LIST } from '../fonts.js';
 import { isDarkSheet } from '../format.js';
 import { ann, api, editor, setToolbar, state, toolbar } from './core.js';
@@ -29,18 +30,19 @@ export function initToolbar() {
       markDirty();
     },
     setPage,
-    toggleMargin: () => setPage({ redMargin: state.page.redMargin === false }),
-    toggleGrid: () => paper.classList.toggle('hide-grid'),
+    toggleMargin: () => !blocked('toggle-margin') && setPage({ redMargin: state.page.redMargin === false }),
+    toggleGrid: () => !blocked('toggle-grid') && paper.classList.toggle('hide-grid'),
     toggleSidebar,
-    zoom: (d) => setZoom(d === 0 ? 100 : zoom + d),
-    zoomDialog: () => openZoomDialog(),
+    zoom: (d) => !(d < 0 && blocked('zoom-out')) && !(d > 0 && blocked('zoom-in')) && setZoom(d === 0 ? 100 : zoom + d),
+    zoomDialog: () => !blocked('zoom-dialog') && openZoomDialog(),
     cycleTheme,
     toggleAi: () => toggleAi(),
     importDocument: () => importDocuments(),
-    addAnnotation: () => (needDoc() ? (ann.startPlacing(), toast('Clique sur la feuille (de préférence dans une marge) pour poser l\'annotation')) : null),
+    addAnnotation: () => (!blocked('annotation-new') && needDoc() ? (ann.startPlacing(), toast('Clique sur la feuille (de préférence dans une marge) pour poser l\'annotation')) : null),
     headerFooter: () => headerFooterDialog(),
-    toggleGuides: () => setPage({ guides: state.page.guides === false }),
+    toggleGuides: () => !blocked('toggle-guides') && setPage({ guides: state.page.guides === false }),
     toggleSheet: () => {
+      if (blocked('toggle-sheet')) return;
       const dark = isDarkSheet(state.page);
       setPage({ sheet: dark ? 'light' : 'dark', ...(dark && state.page.paper === 'night' ? { paper: 'white' } : {}) });
     },

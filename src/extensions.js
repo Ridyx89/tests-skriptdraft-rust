@@ -1,3 +1,4 @@
+import { isBlocked } from './feature-lock.js';
 import { Node, Mark, Extension, mergeAttributes, wrappingInputRule } from '@tiptap/core';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
 import { TableMap, CellSelection } from '@tiptap/pm/tables';
@@ -125,6 +126,7 @@ export const TabKey = Extension.create({
     return {
       
       Tab: () => {
+        if (isBlocked('tab-key')) return true;
         const { $from, empty } = this.editor.state.selection;
         if (inList()) {
           // début de puce (ou sélection) : on décale la puce ; ailleurs : tabulation dans le texte. La touche ne quitte jamais la feuille.

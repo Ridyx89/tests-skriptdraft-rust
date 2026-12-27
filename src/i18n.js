@@ -307,6 +307,13 @@ function walk(root) {
 }
 
 export const getLanguage = () => lang;
+/** Texte français d'origine d'un libellé affiché (utilisé par les blocages de fonctions). */
+const reverse = {};
+export const toFrench = (text) => {
+  if (lang === 'fr') return text;
+  reverse[lang] ||= new Map(Object.entries(DICT[lang]).map(([fr, out]) => [String(out).trim(), fr]));
+  return reverse[lang].get(String(text).trim()) || text;
+};
 /** Fixe la langue sans observer le DOM (écran de chargement). */
 export const setLang = (l) => {
   lang = l === 'en' || l === 'es' ? l : 'fr';

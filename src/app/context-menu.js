@@ -1,3 +1,4 @@
+import { isBlocked } from '../feature-lock.js';
 import { isDarkSheet } from '../format.js';
 import { getSettings } from '../settings.js';
 import { lexicalAt } from '../lexical.js';
@@ -238,6 +239,7 @@ export function initContextMenu() {
   );
 
   tree.addEventListener('contextmenu', (e) => {
+    if (isBlocked('context-menu')) return;
     e.preventDefault();
     showContextMenu(e.clientX, e.clientY, [
       { title: state.classeur.name },
@@ -250,6 +252,7 @@ export function initContextMenu() {
   });
 
   scroller.addEventListener('contextmenu', (e) => {
+    if (isBlocked('context-menu')) return;
     if (e.target.closest('.ProseMirror, .note')) return;
     e.preventDefault();
     if (!state.path) return;
@@ -263,6 +266,7 @@ export function initContextMenu() {
   });
 
   api.onContextMenu((p) => {
+    if (isBlocked('context-menu')) return;
     if (!ctxTarget || !(ctxTarget.closest && ctxTarget.closest('.ProseMirror, .note-body'))) return;
     if (ctxTarget.closest('.note-body')) return;
     if (!state.path) return;

@@ -1,3 +1,4 @@
+import { guardDefs } from '../feature-lock.js';
 import { actions } from './toolbar-setup.js';
 import { api, editor, state } from './core.js';
 import { changeCase, fractionPopover, insertDate, insertLink, insertMath, insertToc, newDrawing, symbolsPopover } from './insert.js';
@@ -85,6 +86,8 @@ export function initShortcuts() {
   ];
 
 
+
+  guardDefs(defs);
 
   shortcuts = createShortcuts(defs, () => getSettings().shortcuts || {}, () => !!state.path && !state.readOnly && !document.querySelector('.modal-overlay') && !document.activeElement?.closest?.('.note-body, .ai-input'));
 

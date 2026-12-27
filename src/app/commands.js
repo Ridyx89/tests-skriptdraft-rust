@@ -1,3 +1,4 @@
+import { guardMenu } from '../feature-lock.js';
 import { api, editor, state } from './core.js';
 import { exportMd, exportPdf, exportTxt, exportWord, openFile, printDoc, saveCopy } from './import-export.js';
 import { flat } from './library.js';
@@ -46,6 +47,7 @@ export function initCommands() {
   };
 
   commands['select-all'] = selectAllSmart;
+  guardMenu(commands);
 
   document.addEventListener(
     'keydown',

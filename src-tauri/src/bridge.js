@@ -56,6 +56,7 @@
     editExec: async (cmd) => { if (['cut', 'copy', 'paste', 'selectAll', 'undo', 'redo', 'pasteAndMatchStyle'].includes(cmd)) document.execCommand(cmd); },
     migrationStatus: async () => ({ needed: false }),
     sendBug: (b) => call('send_bug', b),
+    appStatus: () => call('app_status'),
     accountLogin: (code) => call('account_login', { code }),
     accountEmail: () => call('account_email'),
     accountPassword: (email, password, username) => call('account_password', { email, password, username }),
@@ -125,7 +126,9 @@
 (() => {
   let shown = false;
   async function check() {
-    if (shown) return;
+    let locks = [];
+    try { locks = JSON.parse(localStorage.getItem('skript:locks') || '[]'); } catch (_) {}
+    if (shown || locks.includes('feat_x-recherche-de-mise-a-jour-au-lancement')) return;
     const found = await window.__TAURI__.core.invoke('check_update');
     if (!found || shown) return;
     shown = true;

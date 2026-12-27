@@ -1,3 +1,4 @@
+import './feature-lock.js';
 
 
 import { splash, BOOT_STEPS } from './splash.js';
