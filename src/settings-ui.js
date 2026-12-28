@@ -1,3 +1,4 @@
+import { quickFaq } from './help.js';
 import { isBlocked } from './feature-lock.js';
 import { api } from './app/core.js';
 import { passwordField, ruleList } from './password.js';
@@ -646,20 +647,14 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
   // Aide : réponses courtes ici, explications détaillées et signalements sur le site
   const SITE = 'https://web.skript-apps.workers.dev';
   const bugButton = () => h('button', { class: 'btn', type: 'button', onclick: () => window.seyes.openExternal(`${SITE}/bug`) }, 'Signaler un bug');
-  const FAQ = [
-    ['Où sont enregistrés mes cours ?', 'Dans le dossier « Documents/Skript Draft », ou dans celui choisi dans Paramètres > Stockage. Une copie de sécurité reste dans Documents.'],
-    ['Comment enregistrer ?', 'L’enregistrement est automatique. Ctrl+S (⌘S sur Mac) force un enregistrement immédiat.'],
-    ['Comment exporter en PDF ?', 'Bouton « PDF » en haut à droite. Sous macOS et Linux, choisis « Enregistrer au format PDF » dans la fenêtre d’impression.'],
-    ['J’ai oublié le mot de passe d’un cours', 'Il ne peut pas être récupéré : un cours protégé est chiffré.'],
-    ['Comment rogner une image ?', 'Clic droit sur l’image > Rogner l’image, puis tire les 8 poignées.'],
-    ['Une fonction est grisée', 'Elle a été bloquée par l’administrateur du site.'],
-  ];
   tabs.help = () => h('div', { class: 'set-body' },
     h('h4', { class: 'set-group' }, 'FAQ rapide'),
-    ...FAQ.map(([q, a]) => h('details', { class: 'help-q' }, h('summary', {}, q), h('p', { class: 'set-note' }, a))),
+    quickFaq(),
     h('h4', { class: 'set-group' }, 'FAQ complexe'),
-    h('p', { class: 'set-note' }, 'Pour une question détaillée, consulte l’aide du site ou pose la tienne.'),
-    h('div', { class: 'row-gap' }, h('button', { class: 'btn btn-primary', type: 'button', onclick: () => window.seyes.openExternal(`${SITE}/help`) }, 'Ouvrir l’aide sur le site'), bugButton()));
+    h('p', { class: 'set-note' }, 'Pour une question plus complexe, demande sur le forum d’aide du site.'),
+    h('div', { class: 'row-gap' }, h('button', { class: 'btn btn-primary', type: 'button', onclick: () => window.seyes.openExternal(`${SITE}/help`) }, 'Ouvrir le forum d’aide')),
+    h('h4', { class: 'set-group' }, 'Un bug ?'),
+    h('div', { class: 'row-gap' }, bugButton()));
 
   // Compte Skript Apps : connexion par code à 6 chiffres, comme QuickDrop (version Rust)
   tabs.account = () => {

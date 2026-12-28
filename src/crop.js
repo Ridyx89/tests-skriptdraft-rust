@@ -1,4 +1,5 @@
 // Rognage d'une image : cadre à 8 poignées ; tout ce qui sort du cadre est retiré de l'image (1.5.1).
+import { composeCrop, parseCrop } from './crop-math.js';
 import { NodeSelection } from '@tiptap/pm/state';
 import { h, openModal, toast } from './modal.js';
 import { blocked } from './feature-lock.js';
@@ -20,16 +21,11 @@ export function moveFrame(f, handle, dx, dy) {
   return { x, y, w: r - x, h: b - y };
 }
 
-export function cropImage(editor, pos) {
-  if (blocked('crop')) return;
-  const node = editor.state.doc.nodeAt(pos);
-  if (!node || node.type.name !== 'image') return toast('Sélectionne une image à rogner.', 'warning');
-  const onPage = editor.view.nodeDOM(pos);
-  const shownW = +node.attrs.width || onPage?.querySelector?.('img')?.offsetWidth || onPage?.offsetWidth || 0;
+/** Cadre à 8 poignées posé sur un aperçu. Renvoie l'élément et le cadre choisi. */
+function cropStage(preview) {
   let frame = { x: 0, y: 0, w: 1, h: 1 };
-  const img = h('img', { src: node.attrs.src, alt: '', draggable: 'false' });
   const box = h('div', { class: 'crop-frame' }, ...HANDLES.map((d) => h('i', { class: `crop-h crop-${d}`, 'data-h': d })));
-  const stage = h('div', { class: 'crop-stage' }, img, box);
+  const stage = h('div', { class: 'crop-stage' }, preview, box);
   const paint = () => Object.assign(box.style, { left: `${frame.x * 100}%`, top: `${frame.y * 100}%`, width: `${frame.w * 100}%`, height: `${frame.h * 100}%` });
   paint();
   box.addEventListener('pointerdown', (e) => {
@@ -48,11 +44,71 @@ export function cropImage(editor, pos) {
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
   });
+  return { stage, frame: () => frame };
+}
+
+const dialog = (title, note, stage, apply) => openModal({
+  title,
+  body: h('div', { class: 'crop-body' }, h('p', { class: 'modal-text' }, note), stage),
+  wide: true,
+  actions: [
+    { label: 'Annuler', run: (close) => close() },
+    { label: 'Rogner', primary: true, run: apply },
+  ],
+});
+
+/** Dessins et formes : la partie hors du cadre n'est plus affichée ni exportée. */
+function cropVector(editor, pos, node) {
+  if (blocked('crop-vector')) return;
+  const dom = editor.view.nodeDOM(pos);
+  const source = dom?.querySelector?.('.media-body');
+  const w = source?.offsetWidth;
+  const hgt = source?.offsetHeight;
+  if (!w || !hgt) return toast('Objet introuvable.', 'error');
+  const scale = Math.min(1, (window.innerWidth * 0.6) / w, (window.innerHeight * 0.55) / hgt);
+  const copy = source.cloneNode(true);
+  Object.assign(copy.style, { width: `${w}px`, height: `${hgt}px`, transform: `scale(${scale})`, transformOrigin: '0 0' });
+  const preview = h('div', { class: 'crop-preview' }, copy);
+  Object.assign(preview.style, { width: `${w * scale}px`, height: `${hgt * scale}px` });
+  const area = cropStage(preview);
+  const drawing = node.type.name === 'drawing';
+  dialog(drawing ? 'Rogner le dessin' : 'Rogner la forme', 'Tire les poignées : tout ce qui sort du cadre est retiré de la page.', area.stage, (close) => {
+    const current = editor.state.doc.nodeAt(pos);
+    if (!current || current.type !== node.type) return close();
+    const frame = area.frame();
+    const size = { [drawing ? 'dw' : 'w']: Math.max(1, Math.round(w * frame.w)), [drawing ? 'dh' : 'h']: Math.max(1, Math.round(hgt * frame.h)) };
+    const tr = editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, ...size, crop: composeCrop(current.attrs.crop, frame) });
+    editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, pos)));
+    close();
+  });
+}
+
+/** Rend à un dessin ou une forme sa partie masquée, à la même échelle. */
+export function uncrop(editor, pos) {
+  const node = editor.state.doc.nodeAt(pos);
+  const c = parseCrop(node?.attrs.crop);
+  if (!c) return;
+  const body = editor.view.nodeDOM(pos)?.querySelector?.('.media-body');
+  const drawing = node.type.name === 'drawing';
+  const size = body ? { [drawing ? 'dw' : 'w']: Math.round(body.offsetWidth / c.w), [drawing ? 'dh' : 'h']: Math.round(body.offsetHeight / c.h) } : {};
+  editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...size, crop: null }));
+}
+
+export function cropObject(editor, pos) {
+  const node = editor.state.doc.nodeAt(pos);
+  if (node?.type.name === 'drawing' || node?.type.name === 'shape') return cropVector(editor, pos, node);
+  if (blocked('crop')) return;
+  if (!node || node.type.name !== 'image') return toast('Sélectionne une image, un dessin ou une forme.', 'warning');
+  const onPage = editor.view.nodeDOM(pos);
+  const shownW = +node.attrs.width || onPage?.querySelector?.('img')?.offsetWidth || onPage?.offsetWidth || 0;
+  const img = h('img', { src: node.attrs.src, alt: '', draggable: 'false' });
+  const area = cropStage(img);
 
   const apply = (close) => {
     const nw = img.naturalWidth;
     const nh = img.naturalHeight;
     if (!nw || !nh) return toast('Image illisible.', 'error');
+    const frame = area.frame();
     const sx = Math.round(frame.x * nw);
     const sy = Math.round(frame.y * nh);
     const sw = Math.max(1, Math.round(frame.w * nw));
@@ -75,13 +131,5 @@ export function cropImage(editor, pos) {
     close();
   };
 
-  openModal({
-    title: 'Rogner l’image',
-    body: h('div', { class: 'crop-body' }, h('p', { class: 'modal-text' }, 'Tire les poignées : tout ce qui sort du cadre est retiré.'), stage),
-    wide: true,
-    actions: [
-      { label: 'Annuler', run: (close) => close() },
-      { label: 'Rogner', primary: true, run: apply },
-    ],
-  });
+  dialog('Rogner l’image', 'Tire les poignées : tout ce qui sort du cadre est retiré.', area.stage, apply);
 }

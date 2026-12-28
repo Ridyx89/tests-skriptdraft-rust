@@ -1,5 +1,6 @@
 // Formes (comme Word) : 160 formes en 7 catégories, redimensionnables avec les 8 poignées, pivotables, avec texte.
 // Géométrie dans un cadre 100 × 100 étiré sur la taille réelle de l'objet (trait à épaisseur constante).
+import { fullSize } from './crop-math.js';
 import { Node, mergeAttributes } from '@tiptap/core';
 import { createMediaView, ALL_HANDLES } from './media-resize.js';
 import { h, openModal } from './modal.js';
@@ -444,9 +445,10 @@ export const Shape = Node.create({
         title: 'Double-clic pour modifier le texte et l’apparence',
         onDoubleClick: (pos) => openShapeDialog(editor, pos),
         mount(body, n) {
-          const a = n.attrs;
+          // une forme rognée est dessinée en entier, puis découpée
+          const a = fullSize(n.attrs);
           const def0 = shapeById(a.kind);
-          const sig = JSON.stringify([a.kind, a.fill, a.stroke, a.sw, a.dash, a.text, a.tsize, a.tcolor, a.talign, a.adj, def0.ends ? a.w : 0, def0.ends ? a.h : 0]);
+          const sig = JSON.stringify([a.crop, a.kind, a.fill, a.stroke, a.sw, a.dash, a.text, a.tsize, a.tcolor, a.talign, a.adj, def0.ends ? a.w : 0, def0.ends ? a.h : 0]);
           if (sig === lastSig) return;
           lastSig = sig;
           const def = def0;

@@ -1,4 +1,5 @@
 
+import { parseCrop } from './crop-math.js';
 import './media-resize.css';
 import { NodeSelection } from '@tiptap/pm/state';
 import { ABS_WRAPS, FLOAT_WRAPS, applyMediaExtras } from './media-extras.js';
@@ -47,6 +48,25 @@ export function createMediaView({ editor, node: initial, getPos, kind, mount, re
   body.className = 'media-body';
   frame.append(body);
   dom.append(frame);
+  // dessins et formes : une fenêtre de découpe entre le cadre et le contenu
+  let content = body;
+  if (kind === 'drawing' || kind === 'shape') {
+    const clip = document.createElement('div');
+    clip.className = 'crop-clip';
+    content = document.createElement('div');
+    content.className = 'crop-inner';
+    clip.append(content);
+    body.append(clip);
+  }
+  const applyCrop = () => {
+    if (content === body) return;
+    const c = parseCrop(node.attrs.crop);
+    dom.classList.toggle('media-cropped', !!c);
+    content.parentElement.style.overflow = c ? 'hidden' : 'visible';
+    Object.assign(content.style, c
+      ? { width: `${100 / c.w}%`, height: `${100 / c.h}%`, left: `${(-c.x / c.w) * 100}%`, top: `${(-c.y / c.h) * 100}%` }
+      : { width: '100%', height: '100%', left: '0', top: '0' });
+  };
 
   
   const maxWidth = () => {
@@ -68,7 +88,7 @@ export function createMediaView({ editor, node: initial, getPos, kind, mount, re
     return k < 1 ? { w: b.w * k, h: b.h * k, rot: b.rot } : { w: b.w, h: b.h, rot: b.rot };
   };
   const fit = (b) => shrinkToSheet(b);
-  const current = () => fit(read(node, body));
+  const current = () => fit(read(node, content));
 
   const handleEls = new Map();
   const paint = (b, freezeBlock = false) => {
@@ -262,7 +282,7 @@ export function createMediaView({ editor, node: initial, getPos, kind, mount, re
     }
   });
 
-  mount(body, node);
+  (applyCrop(), mount(content, node));
   applyMediaExtras(dom, body, node);
   paint(current());
 

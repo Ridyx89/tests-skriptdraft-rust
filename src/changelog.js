@@ -1,10 +1,10 @@
-export const APP_VERSION = '1.5.1b2';
+export const APP_VERSION = '1.5.1b3';
 
 export const CHANGELOG = [
   {
-    version: '1.5.1b2',
+    version: '1.5.1b3',
     date: '2026-12-28',
-    title: 'Blocages, rognage, Aide, macOS et Linux (bêta)',
+    title: 'Blocages, rognage, FAQ, macOS et Linux (bêta)',
     titleEn: 'Feature blocking, cropping, Help, macOS and Linux (beta)',
     titleEs: 'Bloqueos, recorte, Ayuda, macOS y Linux (beta)',
     sections: [
@@ -20,12 +20,17 @@ export const CHANGELOG = [
         'Recherche et migration des anciens dossiers (Seyes, Skript, dossier files), sans rien supprimer.',
         'La taille et la position de la fenêtre sont mémorisées.',
         'Le centre de notifications peut être bloqué depuis le site.',
+        'FAQ rapide rangée par catégories et sous-catégories, avec une recherche globale et une recherche dans chaque catégorie.',
+        'Ouverture et fermeture des réponses en fondu et glissement.',
+        'Rognage des dessins et des formes, avec « Annuler le rognage ».',
       ] },
       { kind: 'changed', items: [
         'Les anciens blocages par groupe (IA, synchronisation, audio, dessin, export) sont maintenant réellement appliqués.',
         '« Signaler un problème » devient « Signaler un bug » et ouvre la page du site.',
         'Paramètres > Compte affiche le pseudo, avec l’adresse e-mail en dessous.',
         'Sous macOS et Linux, l’export PDF passe par la fenêtre d’impression et la capture par l’outil du système.',
+        'FAQ complexe : elle renvoie simplement au forum d’aide du site.',
+        'FAQ rapide : plus d’espace entre la question et la réponse, moins sous la réponse.',
       ] },
       { kind: 'fixed', items: [
         'Un second clic sur le bouton des statistiques referme le panneau.',

@@ -1,14 +1,14 @@
-# Skript Draft — mon cahier numérique (V1.5.1b2)
+# Skript Draft — mon cahier numérique (V1.5.1b3)
 
-Traitement de texte pour écrire ses cours sur une page à carreaux (Seyès), avec ruban à onglets, dessin vectoriel, formules mathématiques, annotations dans les marges et assistant IA. Version **1.5.1b2**. L’application repose sur **Rust et Tauri** et existe pour **Windows, macOS et Linux**.
+Traitement de texte pour écrire ses cours sur une page à carreaux (Seyès), avec ruban à onglets, dessin vectoriel, formules mathématiques, annotations dans les marges et assistant IA. Version **1.5.1b3**. L’application repose sur **Rust et Tauri** et existe pour **Windows, macOS et Linux**.
 
 ## Installer
 
 | Système | Installateur | Version portable |
 |---|---|---|
-| Windows | `Skript-Draft-1.5.1b2-setup.exe` | `Skript-Draft-1.5.1b2-portable.exe` |
-| macOS | `Skript-Draft-1.5.1b2-macOS.dmg` | `Skript-Draft-1.5.1b2-macOS-portable.zip` |
-| Linux | `Skript-Draft-1.5.1b2-linux.deb` | `Skript-Draft-1.5.1b2-linux-portable.AppImage` |
+| Windows | `Skript-Draft-1.5.1b3-setup.exe` | `Skript-Draft-1.5.1b3-portable.exe` |
+| macOS | `Skript-Draft-1.5.1b3-macOS.dmg` | `Skript-Draft-1.5.1b3-macOS-portable.zip` |
+| Linux | `Skript-Draft-1.5.1b3-linux.deb` | `Skript-Draft-1.5.1b3-linux-portable.AppImage` |
 
 - Les fichiers `.skdt` et `.cahier` s’ouvrent par double-clic (les `.cahier` sont convertis en `.skdt`).
 - Un cours protégé par mot de passe est chiffré. **Un mot de passe perdu ne peut pas être récupéré** ; la seule issue proposée est de supprimer le cours. Les PDF exportés ne sont pas chiffrés.
@@ -24,7 +24,7 @@ Traitement de texte pour écrire ses cours sur une page à carreaux (Seyès), av
 
 ## Nouveautés 1.5.1
 
-Blocage des fonctionnalités depuis le site, rognage d’image, Paramètres > Aide, suggestions d’orthographe au clic droit, dépôt de cours dans la fenêtre, migration des anciens dossiers, fenêtre mémorisée. Le détail est dans Paramètres > À propos.
+Blocage des fonctionnalités depuis le site, rognage des images, dessins et formes, Paramètres > Aide avec FAQ et recherche, suggestions d’orthographe au clic droit, dépôt de cours dans la fenêtre, migration des anciens dossiers, fenêtre mémorisée. Le détail est dans Paramètres > À propos.
 
 ## Raccourcis par défaut (modifiables : Paramètres > Raccourcis)
 

@@ -1,3 +1,4 @@
+import { parseCrop } from './crop-math.js';
 import { isBlocked } from './feature-lock.js';
 import { Node, Mark, Extension, mergeAttributes, wrappingInputRule } from '@tiptap/core';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
@@ -532,8 +533,9 @@ export const Drawing = Node.create({
           if (root && root.tagName.toLowerCase() === 'svg') root.setAttribute('preserveAspectRatio', 'none'); // le dessin suit librement les 8 poignées
         },
         read(n) {
-          const w0 = +n.attrs.w || 600;
-          const h0 = +n.attrs.h || 300;
+          const c = parseCrop(n.attrs.crop);
+          const w0 = (+n.attrs.w || 600) * (c ? c.w : 1);
+          const h0 = (+n.attrs.h || 300) * (c ? c.h : 1);
           const w = +n.attrs.dw || w0;
           return { w, h: +n.attrs.dh || (w * h0) / w0, rot: +n.attrs.rot || 0 };
         },

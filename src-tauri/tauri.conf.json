@@ -1,6 +1,6 @@
 {
   "productName": "Skript Draft",
-  "version": "1.5.1-beta.2",
+  "version": "1.5.1-beta.3",
   "identifier": "fr.joshua.skript",
   "build": { "beforeDevCommand": "npm run dev", "devUrl": "http://localhost:5173", "beforeBuildCommand": "npm run build", "frontendDist": "../dist" },
   "app": { "withGlobalTauri": true, "windows": [], "security": { "csp": null } },

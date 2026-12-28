@@ -1,5 +1,5 @@
 import { checkWords, rememberWord, suggestWord } from '../spell-engine.js';
-import { cropImage } from '../crop.js';
+import { cropObject, uncrop } from '../crop.js';
 import { isBlocked } from '../feature-lock.js';
 import { isDarkSheet } from '../format.js';
 import { getSettings } from '../settings.js';
@@ -87,7 +87,8 @@ function mediaItems(m, dom) {
   return [
     { title: isShape ? 'Forme' : isDrawing ? 'Dessin' : 'Image' },
     isShape ? { icon: 'Pencil', label: 'Modifier le texte et l’apparence…', run: () => openShapeDialog(editor, m.pos) } : null,
-    m.node.type.name === 'image' ? { icon: 'Crop', label: 'Rogner l’image', run: () => cropImage(editor, m.pos) } : null,
+    { icon: 'Crop', label: isShape ? 'Rogner la forme' : isDrawing ? 'Rogner le dessin' : 'Rogner l’image', run: () => cropObject(editor, m.pos) },
+    m.node.attrs.crop ? { icon: 'Undo2', label: 'Annuler le rognage', run: () => uncrop(editor, m.pos) } : null,
     ...mediaExtraItems(editor, m.pos),
     {
       icon: 'Maximize2',

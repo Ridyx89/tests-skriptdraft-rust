@@ -1,5 +1,6 @@
 // Options communes aux images, dessins et formes : habillage (comme Word), plan (profondeur),
 // cadre / style avec intensité et couleur, lien. Les attributs sont portés par les nœuds (donc enregistrés dans le .cahier).
+import { parseCrop } from './crop-math.js';
 import { Extension } from '@tiptap/core';
 import { NodeSelection } from '@tiptap/pm/state';
 import { h, openModal, promptModal, toast } from './modal.js';
@@ -77,6 +78,11 @@ const numAttr = (name, lo, hi) => ({
 export const MediaExtras = Extension.create({
   name: 'mediaExtras',
   addGlobalAttributes() {
+    // cadre gardé d'un dessin ou d'une forme : « x,y,largeur,hauteur » en proportions de l'objet entier
+    const crop = {
+      types: ['drawing', 'shape'],
+      attributes: { crop: { default: null, parseHTML: (el) => (parseCrop(el.getAttribute('data-crop')) ? el.getAttribute('data-crop') : null), renderHTML: (a) => (a.crop ? { 'data-crop': a.crop } : {}) } },
+    };
     const str = (name, attr, valid) => ({
       default: null,
       parseHTML: (el) => {
@@ -86,6 +92,7 @@ export const MediaExtras = Extension.create({
       renderHTML: (a) => (a[attr] ? { [name]: a[attr] } : {}),
     });
     return [
+      crop,
       {
         types: MEDIA_TYPES,
         attributes: {

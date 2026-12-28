@@ -76,7 +76,7 @@ export async function editDrawingAt(pos) {
   else {
     // le dessin est recadré sur son contenu : on garde l'échelle d'affichage choisie par l'utilisateur
     const k = node.attrs.dw && node.attrs.w ? node.attrs.dw / node.attrs.w : null;
-    const next = { ...node.attrs, svg: res.svg, w: res.w, h: res.h, dw: k ? Math.round(res.w * k) : null, dh: k && node.attrs.dh ? Math.round(res.h * k) : null };
+    const next = { ...node.attrs, crop: null, svg: res.svg, w: res.w, h: res.h, dw: k ? Math.round(res.w * k) : null, dh: k && node.attrs.dh ? Math.round(res.h * k) : null };
     chain.command(({ tr }) => (tr.setNodeMarkup(pos, undefined, next), true)).focus().run();
   }
 }

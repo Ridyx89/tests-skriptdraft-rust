@@ -1,6 +1,6 @@
 {
   "name": "skript-draft",
-  "version": "1.5.1-beta.2",
+  "version": "1.5.1-beta.3",
   "description": "Skript Draft - mon cahier numérique",
   "main": "electron/main.cjs",
   "scripts": {

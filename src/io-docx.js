@@ -1,4 +1,5 @@
 
+import { fullSize, parseCrop } from './crop-math.js';
 import katex from 'katex';
 import { mml2omml } from 'mathml2omml';
 import * as D from 'docx';
@@ -67,6 +68,17 @@ function rasterTransparent(svg, w, h, scale = 3) {
     img.onerror = () => resolve(null);
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   });
+}
+
+/** Garde la zone rognée d'une image PNG. */
+async function cropPng(bytes, c) {
+  const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * c.w));
+  canvas.height = Math.max(1, Math.round(bitmap.height * c.h));
+  canvas.getContext('2d').drawImage(bitmap, Math.round(bitmap.width * c.x), Math.round(bitmap.height * c.y), canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
 }
 
 function wrapText(ctx, text, maxW) {
@@ -305,10 +317,12 @@ async function blocksToDocx(nodes = [], ctx, list = null) {
         out.push(new D.Paragraph({ children: [new D.PageBreak()] }));
         break;
       case 'drawing': {
-        const png = await svgToPng(n.attrs.svg, n.attrs.w, n.attrs.h);
+        const c = parseCrop(n.attrs.crop);
+        let png = await svgToPng(n.attrs.svg, n.attrs.w, n.attrs.h);
+        if (png && c) png = await cropPng(png, c);
         if (!png) break;
         const w = Math.min(600, +n.attrs.dw || n.attrs.w);
-        const h = +n.attrs.dh && +n.attrs.dw ? Math.min(+n.attrs.dh, (+n.attrs.dh * w) / +n.attrs.dw) : (n.attrs.h * w) / n.attrs.w;
+        const h = +n.attrs.dh && +n.attrs.dw ? Math.min(+n.attrs.dh, (+n.attrs.dh * w) / +n.attrs.dw) : (n.attrs.h * (c ? c.h : 1) * w) / (n.attrs.w * (c ? c.w : 1));
         out.push(mediaParagraph(n.attrs, { type: 'png', data: png }, w, h, +n.attrs.rot || 0));
         if (n.attrs.wrap && n.attrs.wrap !== 'inline') out.push(new D.Paragraph(''));
         break;
@@ -318,7 +332,9 @@ async function blocksToDocx(nodes = [], ctx, list = null) {
         const [dw, dh] = def.size || [150, 110];
         const w = Math.min(600, +n.attrs.w || dw);
         const h = ((+n.attrs.h || dh) * w) / (+n.attrs.w || dw);
-        const png = await shapeToPng(n.attrs, w, h);
+        const c = parseCrop(n.attrs.crop);
+        let png = await shapeToPng(fullSize(n.attrs), w / (c ? c.w : 1), h / (c ? c.h : 1));
+        if (png && c) png = await cropPng(png, c);
         if (!png) break;
         out.push(mediaParagraph(n.attrs, { type: 'png', data: png }, w, h, +n.attrs.rot || 0));
         if (n.attrs.wrap && n.attrs.wrap !== 'inline') out.push(new D.Paragraph(''));
