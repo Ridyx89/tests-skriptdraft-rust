@@ -2,11 +2,14 @@
 use base64::Engine;
 use serde_json::Value;
 use std::{sync::{mpsc, Mutex}, time::Duration};
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
+#[cfg(windows)]
+use tauri::{PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
 
 #[derive(Default)]
 pub struct Capture { pub done: Mutex<Option<mpsc::Sender<Option<Value>>>>, image: Mutex<String> }
 
+#[cfg(windows)]
 const SHIM: &str = r#"window.skriptCapture = {
   onImage: (cb) => window.__TAURI__.core.invoke('capture_image').then((dataUrl) => cb({ dataUrl })),
   done: (rect) => window.__TAURI__.core.invoke('capture_done', { rect }),
@@ -64,6 +67,40 @@ pub async fn capture_region(app: AppHandle, window: WebviewWindow, state: State<
     Ok(Some(data_url(out.get_ref())))
 }
 
+/// macOS et Linux : l'outil de capture du système laisse tracer la zone, puis on relit son image.
+#[cfg(not(windows))]
+fn select_region(file: &std::path::Path) -> Result<(), String> {
+    use std::process::Command;
+    let path = file.to_string_lossy().into_owned();
+    let tools: &[(&str, &[&str])] = if cfg!(target_os = "macos") {
+        &[("screencapture", &["-i", "-x"])]
+    } else {
+        &[("gnome-screenshot", &["-a", "-f"]), ("spectacle", &["-r", "-b", "-n", "-o"]), ("xfce4-screenshooter", &["-r", "-s"]), ("maim", &["-s"]), ("scrot", &["-s"])]
+    };
+    for (program, args) in tools {
+        if Command::new(program).args(*args).arg(&path).status().is_ok() { return Ok(()); }
+    }
+    // Wayland sans outil de bureau : grim et slurp
+    if Command::new("sh").args(["-c", "command -v grim && command -v slurp"]).status().is_ok_and(|s| s.success()) {
+        let _ = Command::new("sh").args(["-c", "grim -g \"$(slurp)\" \"$1\"", "sh", &path]).status();
+        return Ok(());
+    }
+    Err("Aucun outil de capture trouvé : installe gnome-screenshot, spectacle, maim, ou grim avec slurp.".into())
+}
+
 #[cfg(not(windows))]
 #[tauri::command]
-pub fn capture_region() -> Result<Option<String>, String> { let _ = data_url; Err("Capture disponible sous Windows".into()) }
+pub async fn capture_region(window: WebviewWindow, hide_app: Option<bool>) -> Result<Option<String>, String> {
+    let hide = hide_app.unwrap_or(true);
+    if hide { let _ = window.minimize(); std::thread::sleep(Duration::from_millis(450)); }
+    let file = std::env::temp_dir().join(format!("skript-capture-{}.png", std::process::id()));
+    let _ = std::fs::remove_file(&file);
+    let done = select_region(&file);
+    if hide { let _ = window.unminimize(); }
+    let _ = window.set_focus();
+    done?;
+    // pas de fichier : la sélection a été annulée
+    let Ok(png) = std::fs::read(&file) else { return Ok(None) };
+    let _ = std::fs::remove_file(&file);
+    Ok(Some(data_url(&png)))
+}

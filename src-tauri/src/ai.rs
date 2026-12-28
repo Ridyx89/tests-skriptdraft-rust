@@ -1,4 +1,4 @@
-//! ai:hasKey / setKey / chat / models (Groq). La clé est gardée dans le Gestionnaire d'identification Windows.
+//! ai:hasKey / setKey / chat / models (Groq). La clé est gardée dans le coffre du système (Windows, Trousseau macOS, Secret Service Linux).
 use serde_json::{json, Value};
 use std::time::Duration;
 

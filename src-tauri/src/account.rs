@@ -21,7 +21,9 @@ async fn call(path: &str, body: Value) -> Result<Value, (bool, String)> {
 fn save(dir: &Path, session: &Value) -> std::io::Result<()> {
     fs::create_dir_all(dir)?;
     let path = dir.join("account.json");
-    let data = json!({ "email": session["user"]["email"], "refresh_token": session["refresh_token"] });
+    // un renouvellement sans pseudo garde celui déjà connu
+    let name = session["user"]["username"].as_str().map(String::from).or_else(|| username(dir));
+    let data = json!({ "email": session["user"]["email"], "username": name, "refresh_token": session["refresh_token"] });
     fs::write(&path, data.to_string())?;
     #[cfg(unix)]
     fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
@@ -34,6 +36,10 @@ fn load(dir: &Path) -> Option<Value> {
 
 pub fn email(dir: &Path) -> Option<String> {
     load(dir)?["email"].as_str().map(String::from)
+}
+
+pub fn username(dir: &Path) -> Option<String> {
+    load(dir)?["username"].as_str().filter(|s| !s.is_empty()).map(String::from)
 }
 
 pub fn logout(dir: &Path) {

@@ -24,6 +24,11 @@ pub fn account_email(app: AppHandle) -> Result<Option<String>, String> {
 }
 
 #[tauri::command]
+pub fn account_username(app: AppHandle) -> Result<Option<String>, String> {
+    Ok(account::username(&dir(&app)?))
+}
+
+#[tauri::command]
 pub fn account_logout(app: AppHandle) -> Result<(), String> {
     account::logout(&dir(&app)?);
     Ok(())

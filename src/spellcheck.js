@@ -1,6 +1,6 @@
 import { analyzeText, KIND_LABEL } from './lexical.js';
 import { docLanguage } from './app/spell-lang.js';
-import { addToPersonal, checkWords, suggestWord } from './spell-engine.js';
+import { addToPersonal, checkWords, rememberWord, suggestWord } from './spell-engine.js';
 import { Extension } from '@tiptap/core';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
@@ -225,7 +225,7 @@ export function createSpellPanel({ editor, onOpen = () => {} }) {
   const addAll = async () => {
     const words = [...new Set(issues.map((issue) => issue.word))];
     try {
-      await Promise.all(words.map((word) => window.seyes.addToDictionary(word)));
+      await Promise.all(words.map((word) => (window.__TAURI__ ? rememberWord : window.seyes.addToDictionary)(word)));
       words.forEach((word) => addToPersonal(word));
       words.forEach((word) => ignored.add(word.toLocaleLowerCase()));
       issuesById.clear();
@@ -268,7 +268,7 @@ export function createSpellPanel({ editor, onOpen = () => {} }) {
       const detailList = h('div', { class: 'spell-detail-list' });
       for (const sg of (issue.suggestions || []).slice(0, 8)) detailList.append(h('button', { class: 'spell-detail-btn', type: 'button', onclick: () => applyReplacement(sg) }, icon('Check'), h('span', {}, lex ? sg : `Corriger → ${sg}`)));
       if (!(issue.suggestions || []).length) detailList.append(h('div', { class: 'spell-detail-none' }, issue.pending ? 'Recherche de suggestions…' : 'Aucune suggestion'));
-      if (issue.source === 'spelling') detailList.append(h('button', { class: 'spell-detail-btn', type: 'button', onclick: async () => { try { await window.seyes.addToDictionary(issue.word); } catch (_) {} addToPersonal(issue.word); ignored.add(issue.word.toLocaleLowerCase()); scan(); } }, icon('BookPlus'), h('span', {}, 'Ajouter au dictionnaire')));
+      if (issue.source === 'spelling') detailList.append(h('button', { class: 'spell-detail-btn', type: 'button', onclick: async () => { try { await (window.__TAURI__ ? rememberWord : window.seyes.addToDictionary)(issue.word); } catch (_) {} addToPersonal(issue.word); ignored.add(issue.word.toLocaleLowerCase()); scan(); } }, icon('BookPlus'), h('span', {}, 'Ajouter au dictionnaire')));
       detailList.append(h('button', { class: 'spell-detail-btn', type: 'button', onclick: () => ((nextIndex = index), inspect(issue)) }, icon('Eye'), h('span', {}, 'Examiner dans le texte')));
       detailList.append(h('button', { class: 'spell-detail-btn', type: 'button', onclick: () => (ignored.add(lex ? `lex:${issue.word.toLocaleLowerCase()}` : issue.word.toLocaleLowerCase()), scan()) }, icon('EyeOff'), h('span', {}, 'Ignorer')));
       const more = h('button', { class: 'top-btn sm spell-more', type: 'button', 'aria-expanded': 'false', title: 'Afficher toutes les actions' }, 'Détails', icon('ChevronDown'));

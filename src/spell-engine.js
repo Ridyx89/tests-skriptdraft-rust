@@ -40,6 +40,7 @@ export function loadDictionary(lang) {
         return false;
       }
     })().then((ok) => {
+      if (ok) personalWords().forEach((word) => call({ type: 'add', word }));
       // un échec (dictionnaire pas encore prêt, worker relancé…) ne doit pas être mémorisé : on réessaiera à la prochaine analyse
       if (!ok) loaded.delete(lang);
       return ok;
@@ -62,3 +63,16 @@ export async function suggestWord(word, langs) {
 }
 
 export const addToPersonal = (word) => call({ type: 'add', word });
+
+/** Dictionnaire personnel de la version Tauri (Electron garde le sien côté système). */
+function personalWords() {
+  try {
+    return window.__TAURI__ ? JSON.parse(localStorage.getItem('skript:dictionary') || '[]') : [];
+  } catch (_) {
+    return [];
+  }
+}
+export function rememberWord(word) {
+  localStorage.setItem('skript:dictionary', JSON.stringify([...new Set([...personalWords(), word])]));
+  return addToPersonal(word);
+}

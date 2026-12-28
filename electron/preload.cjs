@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('seyes', {
+  accountUsername: async () => null,
   appStatus: () => ipcRenderer.invoke('app:status'),
   listLibrary: () => ipcRenderer.invoke('lib:list'),
   createFolder: (parent, name) => ipcRenderer.invoke('lib:createFolder', parent, name),

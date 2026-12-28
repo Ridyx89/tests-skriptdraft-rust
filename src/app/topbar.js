@@ -20,7 +20,11 @@ export function setupTopbar(tries = 0) {
   });
   strip.prepend(picker);
 
-  const rect = (sel) => bar.querySelector(sel)?.getBoundingClientRect();
+  // un élément masqué (sans cours ouvert) a un rectangle vide : il faut l'ignorer
+  const rect = (sel) => {
+    const r = bar.querySelector(sel)?.getBoundingClientRect();
+    return r && r.width ? r : undefined;
+  };
   function overlaps() {
     const shown = [...strip.children].filter((e) => e !== picker && e.offsetWidth && !e.classList.contains('rb-pill'));
     if (!shown.length) return false;

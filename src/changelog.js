@@ -1,15 +1,37 @@
-export const APP_VERSION = '1.5.1b1';
+export const APP_VERSION = '1.5.1b2';
 
 export const CHANGELOG = [
   {
-    version: '1.5.1b1',
-    date: '2026-12-27',
-    title: 'Blocage des fonctionnalités depuis le site (bêta)',
-    titleEn: 'Feature blocking from the website (beta)',
-    titleEs: 'Bloqueo de funciones desde la web (beta)',
+    version: '1.5.1b2',
+    date: '2026-12-28',
+    title: 'Blocages, rognage, Aide, macOS et Linux (bêta)',
+    titleEn: 'Feature blocking, cropping, Help, macOS and Linux (beta)',
+    titleEs: 'Bloqueos, recorte, Ayuda, macOS y Linux (beta)',
     sections: [
-      { kind: 'new', items: ['Chaque fonctionnalité peut être bloquée depuis le panel admin du site ; elle apparaît alors grisée dans l’application.', 'La liste des blocages est gardée hors connexion et relue toutes les 2 minutes.'] },
-      { kind: 'changed', items: ['Les anciens blocages par groupe (IA, synchronisation, audio, dessin, export) sont maintenant réellement appliqués.'] },
+      { kind: 'new', items: [
+        'Chaque fonctionnalité peut être bloquée depuis le panel admin du site ; elle apparaît alors grisée dans l’application.',
+        'La liste des blocages est gardée hors connexion et relue toutes les 2 minutes.',
+        'Rogner une image avec 8 poignées (clic droit ou onglet Objet) : tout ce qui sort du cadre est retiré.',
+        'Paramètres > Aide : FAQ rapide et accès à l’aide détaillée du site.',
+        'Versions macOS (.dmg et .zip portable) et Linux (.deb et .AppImage), en plus de Windows.',
+        'Modèles de clé affichés en gris pour Gemini et OpenRouter.',
+        'Suggestions d’orthographe au clic droit et dictionnaire personnel (version Rust).',
+        'Un cours .skdt ou .cahier glissé dans la fenêtre est copié dans le classeur actif.',
+        'Recherche et migration des anciens dossiers (Seyes, Skript, dossier files), sans rien supprimer.',
+        'La taille et la position de la fenêtre sont mémorisées.',
+        'Le centre de notifications peut être bloqué depuis le site.',
+      ] },
+      { kind: 'changed', items: [
+        'Les anciens blocages par groupe (IA, synchronisation, audio, dessin, export) sont maintenant réellement appliqués.',
+        '« Signaler un problème » devient « Signaler un bug » et ouvre la page du site.',
+        'Paramètres > Compte affiche le pseudo, avec l’adresse e-mail en dessous.',
+        'Sous macOS et Linux, l’export PDF passe par la fenêtre d’impression et la capture par l’outil du système.',
+      ] },
+      { kind: 'fixed', items: [
+        'Un second clic sur le bouton des statistiques referme le panneau.',
+        'Sans cours ouvert, la barre du haut garde les onglets au centre et les boutons à leur taille.',
+        'Traceur de fonctions : plus de grand vide au-dessus de la courbe.',
+      ] },
     ],
   },
   {

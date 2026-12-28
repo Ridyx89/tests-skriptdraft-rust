@@ -206,7 +206,9 @@ function docStats() {
   });
   return { words, chars: text.length, noSpaces: text.replace(/\s/g, '').length, paragraphs, maths, media, read: Math.max(words ? 1 : 0, Math.ceil(words / 200)) };
 }
+let closeStats = null;
 function showStats() {
+  if (closeStats) return closeStats();
   if (!state.path) return;
   const st = docStats();
   const loc = 'fr-FR';
@@ -224,8 +226,13 @@ function showStats() {
   pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - pop.offsetWidth - 8))}px`;
   pop.style.top = `${Math.max(8, r.top - pop.offsetHeight - 8)}px`;
   const tick = setInterval(() => (timer.textContent = fmtDur(writeSec)), 1000);
+  // le bouton qui a ouvert le panneau ne compte pas comme un clic « ailleurs » : son clic le referme
   const off = (e) => {
-    if (pop.contains(e.target)) return;
+    if (pop.contains(e.target) || e.target.closest?.('.st-click')) return;
+    closeStats();
+  };
+  closeStats = () => {
+    closeStats = null;
     clearInterval(tick);
     pop.remove();
     document.removeEventListener('mousedown', off, true);

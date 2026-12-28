@@ -1,3 +1,5 @@
+import { checkWords, rememberWord, suggestWord } from '../spell-engine.js';
+import { cropImage } from '../crop.js';
 import { isBlocked } from '../feature-lock.js';
 import { isDarkSheet } from '../format.js';
 import { getSettings } from '../settings.js';
@@ -20,6 +22,37 @@ import { scroller, topbar, tree } from './layout.js';
 import { selectAllSmart } from './commands.js';
 
 export let ctxTarget;
+
+function replaceWordAt(p, replacement) {
+  const hit = editor.view.posAtCoords({ left: p.x, top: p.y });
+  if (!hit) return;
+  const $p = editor.state.doc.resolve(hit.pos);
+  const text = $p.parent.textBetween(0, $p.parent.content.size, ' ', '\ufffc');
+  const at = [...text.matchAll(/\p{L}[\p{L}'’-]*/gu)].find((w) => w[0] === p.misspelledWord && w.index <= $p.parentOffset && $p.parentOffset <= w.index + w[0].length);
+  if (at) editor.chain().focus().insertContentAt({ from: $p.start() + at.index, to: $p.start() + at.index + at[0].length }, replacement).run();
+}
+
+/** Mot mal orthographié sous le curseur, avec ses suggestions. */
+async function spellingAt(x, y) {
+  if (isBlocked('spell-suggest')) return {};
+  const s = getSettings();
+  const hit = editor.view.posAtCoords({ left: x, top: y });
+  if (!hit || s.spellcheck === false) return {};
+  const $p = editor.state.doc.resolve(hit.pos);
+  if (!$p.parent.isTextblock || $p.parent.type.name === 'codeBlock') return {};
+  const text = $p.parent.textBetween(0, $p.parent.content.size, ' ', '\ufffc');
+  const m = [...text.matchAll(/\p{L}[\p{L}'’-]*/gu)].find((w) => w.index <= $p.parentOffset && $p.parentOffset <= w.index + w[0].length);
+  if (!m || m[0].length < 2) return {};
+  const word = m[0].replace(/’/g, "'");
+  const langs = s.spellLang === 'both' ? ['fr', 'en'] : ['fr', 'en', 'es'].includes(s.spellLang) ? [s.spellLang] : [s.spellLang === 'auto' ? docLanguage() : s.language || 'fr'];
+  try {
+    const checked = await checkWords([word], langs);
+    if (!checked.available || !checked.bad.includes(word)) return {};
+    return { misspelledWord: m[0], suggestions: await suggestWord(word, checked.langs) };
+  } catch (_) {
+    return {};
+  }
+}
 
 
 function mediaAt(dom) {
@@ -54,6 +87,7 @@ function mediaItems(m, dom) {
   return [
     { title: isShape ? 'Forme' : isDrawing ? 'Dessin' : 'Image' },
     isShape ? { icon: 'Pencil', label: 'Modifier le texte et l’apparence…', run: () => openShapeDialog(editor, m.pos) } : null,
+    m.node.type.name === 'image' ? { icon: 'Crop', label: 'Rogner l’image', run: () => cropImage(editor, m.pos) } : null,
     ...mediaExtraItems(editor, m.pos),
     {
       icon: 'Maximize2',
@@ -102,9 +136,9 @@ export function editorContextItems(p) {
   }
   if (p.misspelledWord) {
     items.push({ title: 'Orthographe' });
-    if (p.suggestions.length) p.suggestions.slice(0, 5).forEach((sg) => items.push({ icon: 'SpellCheck', label: sg, run: () => api.replaceMisspelling(sg) }));
+    if (p.suggestions.length) p.suggestions.slice(0, 5).forEach((sg) => items.push({ icon: 'SpellCheck', label: sg, run: () => (window.__TAURI__ ? replaceWordAt(p, sg) : api.replaceMisspelling(sg)) }));
     else items.push({ label: 'Aucune suggestion', disabled: true });
-    items.push({ icon: 'BookPlus', label: `Ajouter « ${p.misspelledWord} » au dictionnaire`, run: () => api.addToDictionary(p.misspelledWord) });
+    items.push({ icon: 'BookPlus', label: `Ajouter « ${p.misspelledWord} » au dictionnaire`, run: () => (window.__TAURI__ ? rememberWord(p.misspelledWord) : api.addToDictionary(p.misspelledWord)) });
     items.push('-');
   }
   if (editable) {
@@ -265,7 +299,9 @@ export function initContextMenu() {
     ]);
   });
 
-  api.onContextMenu((p) => {
+  api.onContextMenu(async (p) => {
+    // WebView2 et WebKit ne transmettent pas le mot fautif : on le cherche avec nos dictionnaires
+    if (window.__TAURI__ && !p.misspelledWord && ctxTarget?.closest?.('.ProseMirror')) Object.assign(p, await spellingAt(p.x, p.y));
     if (isBlocked('context-menu')) return;
     if (!ctxTarget || !(ctxTarget.closest && ctxTarget.closest('.ProseMirror, .note-body'))) return;
     if (ctxTarget.closest('.note-body')) return;

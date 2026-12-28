@@ -1,3 +1,4 @@
+import { cropImage } from './crop.js';
 import { createElement, icons } from 'lucide';
 import { getExtraCommands } from './command-registry.js';
 import { h, toast } from './modal.js';
@@ -533,7 +534,10 @@ export function buildToolbar({ root, tabHost, aiTopBtn, tablebar, editor, action
   const objectPane = h(
     'div',
     { class: 'rb-pane' },
-    group('Taille et rotation', h('label', { class: 'rb-field object-width-field' }, h('span', {}, 'Largeur (mm)'), mediaWidth), btn('RotateCcw', 'Pivoter de 90°', () => rotateMedia(90)), btn('RotateCw', 'Pivoter de −90°', () => rotateMedia(-90)), btn('RotateCcw', 'Rétablir la taille et la rotation', resetMedia, { text: ' Rétablir' })),
+    group('Taille et rotation', h('label', { class: 'rb-field object-width-field' }, h('span', {}, 'Largeur (mm)'), mediaWidth), btn('RotateCcw', 'Pivoter de 90°', () => rotateMedia(90)), btn('RotateCw', 'Pivoter de −90°', () => rotateMedia(-90)), btn('RotateCcw', 'Rétablir la taille et la rotation', resetMedia, { text: ' Rétablir' }), btn('Crop', 'Rogner l’image', () => {
+      const e = ed();
+      if (e?.state.selection.node) cropImage(e, e.state.selection.from);
+    }, { text: ' Rogner' })),
     group('Disposition', ...[['WrapText', 'Habillage', 0], ['Layers', 'Plan', 1], ['Frame', 'Style', 2]].map(([ic, label, idx]) => big(ic, label, `${label} de l’objet sélectionné`, (b) => {
       const e = ed();
       const sel = e && e.state.selection;

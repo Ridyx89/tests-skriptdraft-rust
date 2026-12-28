@@ -42,11 +42,11 @@ export async function offerMigration() {
       {},
       h('p', { class: 'modal-text' }, 'Seyes s\'appelle désormais « Skript Draft ». Ton dossier de cours doit suivre ce changement de nom.'),
       h('p', { class: 'modal-text' }, `Dossier détecté : ${best.dir}\n${best.courses} cours · dernière modification : ${fmtDate(best.newest)}`),
-      others.length ? h('p', { class: 'modal-text' }, `Autres dossiers trouvés (plus anciens, ils seront supprimés après sauvegarde) : ${others.map((d) => d.name).join(', ')}`) : null,
+      others.length && !window.__TAURI__ ? h('p', { class: 'modal-text' }, `Autres dossiers trouvés (plus anciens, ils seront supprimés après sauvegarde) : ${others.map((d) => d.name).join(', ')}`) : null,
       h(
         'p',
         { class: 'modal-text' },
-        `✅ Migrer (recommandé)\n• une sauvegarde complète est d'abord faite dans ${st.backup}\n• tes cours, paramètres et dossiers sont copiés dans ${st.target}\n• l'ancien dossier est renommé « Skript-old »\n• ta clé API Groq et tes réglages sont conservés`
+        window.__TAURI__ ? `✅ Migrer (recommandé) : tes cours sont copiés dans ${st.target}, avec une sauvegarde dans ${st.backup}. Rien n’est supprimé.` : `✅ Migrer (recommandé)\n• une sauvegarde complète est d'abord faite dans ${st.backup}\n• tes cours, paramètres et dossiers sont copiés dans ${st.target}\n• l'ancien dossier est renommé « Skript-old »\n• ta clé API Groq et tes réglages sont conservés`
       ),
       h('p', { class: 'modal-text' }, '⚠️ Rester dans l\'ancien dossier (non recommandé) : rien ne change, mais mélanger les anciens et nouveaux noms de dossiers risque de corrompre des fichiers.')
     );

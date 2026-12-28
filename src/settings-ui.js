@@ -589,7 +589,7 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
     const [providerName, , keyUrl] = providers[current];
     const provider = h('select', { class: 'input' }, ...Object.entries(providers).map(([id, p]) => h('option', { value: id }, p[0])));
     provider.value = current;
-    const keyIn = h('input', { class: 'input', type: 'password', placeholder: current === 'groq' ? 'gsk_…' : '', autocomplete: 'off', spellcheck: 'false' });
+    const keyIn = h('input', { class: 'input', type: 'password', placeholder: { groq: 'gsk_…', gemini: 'AIza…', openrouter: 'sk-or-v1-…' }[current], autocomplete: 'off', spellcheck: 'false' });
     const status = h('div', { class: 'set-note' }, 'Vérification…');
     const refresh = async () => {
       const has = await window.seyes.aiHasKey();
@@ -643,44 +643,23 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
     );
   };
 
-  // Signalement direct au site (version Rust)
-  const bugReport = () => {
-    const title = h('input', { class: 'input', style: 'width:100%', maxlength: 140, placeholder: 'Titre' });
-    const description = h('textarea', { class: 'input', style: 'width:100%', rows: 5, maxlength: 4000, placeholder: 'Décris le problème' });
-    const contact = h('input', { class: 'input', style: 'width:100%', maxlength: 200, placeholder: 'E-mail pour la réponse (facultatif)' });
-    const status = h('p', { class: 'set-note' }, 'La version, le système et le rapport de pagination (sans ton texte) sont joints.');
-    const send = h('button', { class: 'btn' }, 'Envoyer');
-    send.onclick = async () => {
-      send.disabled = true;
-      let report = '';
-      try {
-        // les chaînes libres sont retirées : seuls les codes, nombres et états restent
-        const raw = window.__paginationReport?.();
-        report = raw ? JSON.stringify(raw, (k, v) => (typeof v === 'string' && !/^[\w.:-]{0,24}$/.test(v) ? '…' : v)) : '';
-      } catch (_) {}
-      try {
-        status.textContent = await api.sendBug({ title: title.value, description: description.value, contact: contact.value, report });
-      } catch (e) {
-        status.textContent = e.message;
-        send.disabled = false;
-      }
-    };
-    const summary = h('summary', {}, 'Signaler un problème');
-    const details = h('details', {}, summary, h('div', { style: 'display:flex; flex-direction:column; gap:14px; width:100%; padding-top:12px;' }, title, description, contact, status, send));
-    const frames = [{ height: '0px', opacity: 0, transform: 'translateY(-10px)' }, {}];
-    const timing = { duration: 260, easing: 'ease' };
-    summary.onclick = (e) => {
-      e.preventDefault();
-      const body = details.lastChild;
-      body.style.overflow = 'hidden';
-      const full = () => ({ height: `${body.scrollHeight}px`, opacity: 1, transform: 'none' });
-      if (!details.open) {
-        details.open = true;
-        body.animate([frames[0], full()], timing);
-      } else body.animate([full(), frames[0]], timing).onfinish = () => (details.open = false);
-    };
-    return details;
-  };
+  // Aide : réponses courtes ici, explications détaillées et signalements sur le site
+  const SITE = 'https://web.skript-apps.workers.dev';
+  const bugButton = () => h('button', { class: 'btn', type: 'button', onclick: () => window.seyes.openExternal(`${SITE}/bug`) }, 'Signaler un bug');
+  const FAQ = [
+    ['Où sont enregistrés mes cours ?', 'Dans le dossier « Documents/Skript Draft », ou dans celui choisi dans Paramètres > Stockage. Une copie de sécurité reste dans Documents.'],
+    ['Comment enregistrer ?', 'L’enregistrement est automatique. Ctrl+S (⌘S sur Mac) force un enregistrement immédiat.'],
+    ['Comment exporter en PDF ?', 'Bouton « PDF » en haut à droite. Sous macOS et Linux, choisis « Enregistrer au format PDF » dans la fenêtre d’impression.'],
+    ['J’ai oublié le mot de passe d’un cours', 'Il ne peut pas être récupéré : un cours protégé est chiffré.'],
+    ['Comment rogner une image ?', 'Clic droit sur l’image > Rogner l’image, puis tire les 8 poignées.'],
+    ['Une fonction est grisée', 'Elle a été bloquée par l’administrateur du site.'],
+  ];
+  tabs.help = () => h('div', { class: 'set-body' },
+    h('h4', { class: 'set-group' }, 'FAQ rapide'),
+    ...FAQ.map(([q, a]) => h('details', { class: 'help-q' }, h('summary', {}, q), h('p', { class: 'set-note' }, a))),
+    h('h4', { class: 'set-group' }, 'FAQ complexe'),
+    h('p', { class: 'set-note' }, 'Pour une question détaillée, consulte l’aide du site ou pose la tienne.'),
+    h('div', { class: 'row-gap' }, h('button', { class: 'btn btn-primary', type: 'button', onclick: () => window.seyes.openExternal(`${SITE}/help`) }, 'Ouvrir l’aide sur le site'), bugButton()));
 
   // Compte Skript Apps : connexion par code à 6 chiffres, comme QuickDrop (version Rust)
   tabs.account = () => {
@@ -688,6 +667,8 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
     const note = h('p', { class: 'set-note' });
     const render = async () => {
       const email = await api.accountEmail();
+      // le site renvoie le pseudo à la connexion et à chaque renouvellement de session
+      const pseudo = email ? await api.accountUsername().catch(() => null) : null;
       if (email) {
         const out = h('button', { class: 'btn' }, 'Se déconnecter');
         out.onclick = async () => {
@@ -758,11 +739,11 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
         const manage = h('button', { class: 'btn btn-primary', onclick: () => window.seyes.openExternal('https://web.skript-apps.workers.dev/settings') }, 'Gérer le compte');
         out.classList.add('acc-out');
         box.replaceChildren(
-          h('section', { class: 'acc-card acc-head' }, h('div', { class: 'acc-avatar' }, email[0].toUpperCase()), h('div', { class: 'acc-id' }, h('strong', {}, email), h('span', { class: 'set-note' }, 'Connecté à Skript Apps')), manage, out),
+          h('section', { class: 'acc-card acc-head' }, h('div', { class: 'acc-avatar' }, (pseudo || email)[0].toUpperCase()), h('div', { class: 'acc-id' }, h('strong', {}, pseudo || email), pseudo ? h('span', { class: 'acc-mail' }, email) : null, h('span', { class: 'set-note' }, 'Connecté à Skript Apps')), manage, out),
           card('Mes appareils', 'Envoie le cours ouvert, puis clique sur « Recevoir » depuis un autre ordinateur connecté à ce compte. Il est effacé du serveur une fois reçu.', send, list),
           card('Partager avec un ami', 'Choisis un ami (les demandes d’ami se gèrent sur le site). Limite : 20 Mo par cours et 5 envois en attente.', friend, share),
           card('Reçus de mes amis', 'Les cours envoyés par tes amis apparaissent ici.', inbox),
-          card('Aide', '', bugReport()),
+          card('Aide', '', bugButton()),
           note,
         );
         loadShared().catch((e) => (note.textContent = e.message));
@@ -863,7 +844,7 @@ export function openSettings({ defs, shortcuts, appInfo, initialTab = 'general',
     }
     return out;
   }
-  const TABS = [...(window.__TAURI__ ? [['account', 'Compte', 'CircleUser']] : []), ['general', 'Général', 'SlidersHorizontal'], ['appearance', 'Apparence', 'Palette'], ['editor', 'Éditeur', 'FileText'], ['page', 'Page et marges', 'PanelTop'], ['correct', 'Correction', 'SpellCheck'], ['revision', 'Révision et sauvegardes', 'RotateCcw'], ['storage', 'Stockage', 'HardDrive'], ['shortcuts', 'Raccourcis', 'Keyboard'], ['ia', 'IA', 'Sparkles'], ['about', 'À propos', 'Info']];
+  const TABS = [...(window.__TAURI__ ? [['account', 'Compte', 'CircleUser']] : []), ['general', 'Général', 'SlidersHorizontal'], ['appearance', 'Apparence', 'Palette'], ['editor', 'Éditeur', 'FileText'], ['page', 'Page et marges', 'PanelTop'], ['correct', 'Correction', 'SpellCheck'], ['revision', 'Révision et sauvegardes', 'RotateCcw'], ['storage', 'Stockage', 'HardDrive'], ['shortcuts', 'Raccourcis', 'Keyboard'], ['ia', 'IA', 'Sparkles'], ['help', 'Aide', 'CircleHelp'], ['about', 'À propos', 'Info']];
   const PREVIEW = new Set(['appearance', 'editor', 'page']);
   const SUB_TABS = ['general', 'appearance', 'editor', 'page', 'correct', 'revision', 'ia'];
   const nav = h('div', { class: 'set-nav' });

@@ -1,5 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-mod ai; mod account; mod account_commands; mod export; mod files; mod fonts; mod history; mod import; mod bug; mod capture; mod classeurs; mod courses; mod library; mod listing; mod mirror; mod settings; mod storage; mod sync; mod templates; mod update;
+mod ai; mod account; mod account_commands; mod export; mod files; mod fonts; mod history; mod import; mod bug; mod capture; mod classeurs; mod legacy; mod courses; mod library; mod listing; mod mirror; mod settings; mod storage; mod sync; mod templates; mod update;
 
 use serde_json::{json, Map, Value};
 use std::{path::PathBuf, time::SystemTime};
@@ -15,14 +15,54 @@ fn env(app: &AppHandle) -> R<Env> {
     let data = app.path().data_dir().map_err(text)?.join("Skript Draft");
     let docs = app.path().document_dir().map_err(text)?;
     let safe = docs.join("Skript Draft");
-    // La recherche des anciens dossiers n'est pas encore portée
-    let default = storage::default_dir(&docs, None, None);
     let lib = classeurs::read(&data.join("library.json"));
+    let default = default_storage(&docs, &lib);
     let mut guards: Vec<PathBuf> = ["LOCALAPPDATA", "PROGRAMDATA"].iter().filter_map(std::env::var_os).map(PathBuf::from).collect();
     guards.extend([app.path().home_dir().map_err(text)?, app.path().data_dir().map_err(text)?]);
     let (storage, fallback) = storage::storage_dir(lib["storageDir"].as_str().map(std::path::Path::new), &default, &safe, &guards);
     let root = classeurs::dir(classeurs::active(&lib), &storage);
     Ok(Env { data, safe, default, storage, fallback, root, lib })
+}
+
+/// Dossier par défaut, anciens dossiers compris ; cherché une seule fois (la recherche parcourt les cours).
+static DEFAULT_DIR: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
+fn default_storage(docs: &std::path::Path, lib: &Value) -> PathBuf {
+    let mut known = DEFAULT_DIR.lock().unwrap_or_else(|p| p.into_inner());
+    known.get_or_insert_with(|| {
+        // après une migration, on reste dans « Skript Draft »
+        let old = if lib["migration130"] == "done" { None } else { legacy::scan(docs).into_iter().next().filter(|i| i.courses > 0).map(|i| i.dir) };
+        storage::default_dir(docs, old, legacy::beside_exe())
+    }).clone()
+}
+
+#[tauri::command]
+fn migration_status(app: AppHandle) -> R<Value> {
+    let e = env(&app)?;
+    let docs = app.path().document_dir().map_err(text)?;
+    Ok(legacy::status(&docs, &app.path().home_dir().map_err(text)?, &e.lib))
+}
+
+#[tauri::command]
+fn migration_keep(app: AppHandle) -> R<Value> {
+    let e = env(&app)?;
+    let mut lib = e.lib.clone();
+    lib["storageDir"] = json!(e.storage);
+    lib["migration130"] = json!("kept");
+    classeurs::write(&e.data.join("library.json"), &lib).map_err(text)?;
+    storage_info(app)
+}
+
+#[tauri::command]
+async fn migration_run(app: AppHandle) -> R<Value> {
+    let e = env(&app)?;
+    let docs = app.path().document_dir().map_err(text)?;
+    let (from, to, backup) = legacy::run(&docs, &app.path().home_dir().map_err(text)?)?;
+    let mut lib = e.lib.clone();
+    lib["storageDir"] = Value::Null;
+    lib["migration130"] = json!("done");
+    classeurs::write(&e.data.join("library.json"), &lib).map_err(text)?;
+    *DEFAULT_DIR.lock().unwrap_or_else(|p| p.into_inner()) = None;
+    Ok(json!({ "ok": true, "from": from, "to": to, "backup": backup, "warnings": [], "storage": storage_info(app)? }))
 }
 
 /// Copie de sécurité, en arrière-plan et une seule à la fois.
@@ -257,8 +297,7 @@ async fn storage_set(app: AppHandle, dir: Option<String>, copy: Option<bool>) ->
 
 #[tauri::command]
 fn storage_open(app: AppHandle) -> R<()> {
-    let program = if cfg!(windows) { "explorer" } else { "xdg-open" };
-    std::process::Command::new(program).arg(env(&app)?.storage).spawn().map(|_| ()).map_err(text)
+    launch(env(&app)?.storage)
 }
 
 #[tauri::command]
@@ -276,22 +315,27 @@ fn sync_info(app: AppHandle) -> R<Value> {
     Ok(json!({ "dir": dir, "provider": provider, "network": network, "synced": !provider.is_empty() || network }))
 }
 
+static OPENED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
 /// Cours passé en argument au lancement (double-clic), renvoyé une seule fois.
 #[tauri::command]
 fn pending_open(external: State<files::External>) -> Option<String> {
     static TAKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if TAKEN.swap(true, std::sync::atomic::Ordering::SeqCst) { return None; }
-    let path = std::env::args().skip(1).find(|a| {
+    // macOS donne le fichier par un évènement, les autres systèmes en argument
+    let path = OPENED.lock().unwrap_or_else(|p| p.into_inner()).take().or_else(|| std::env::args().skip(1).find(|a| {
         let l = a.to_lowercase();
         (l.ends_with(".skdt") || l.ends_with(".cahier")) && std::path::Path::new(a).is_file()
-    })?;
+    }))?;
     external.0.lock().unwrap().insert(PathBuf::from(&path));
     Some(path)
 }
 
+/// Programme qui ouvre un fichier ou un dossier sur chaque système.
+pub const OPENER: &str = if cfg!(windows) { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+
 fn launch(arg: impl AsRef<std::ffi::OsStr>) -> R<()> {
-    let program = if cfg!(windows) { "explorer" } else { "xdg-open" };
-    std::process::Command::new(program).arg(arg).spawn().map(|_| ()).map_err(text)
+    std::process::Command::new(OPENER).arg(arg).spawn().map(|_| ()).map_err(text)
 }
 
 #[tauri::command]
@@ -332,7 +376,9 @@ fn reveal(app: AppHandle, p: Option<String>) -> R<()> {
         use std::os::windows::process::CommandExt;
         return std::process::Command::new("explorer").raw_arg(format!("/select,\"{}\"", target.display())).spawn().map(|_| ()).map_err(text);
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    return std::process::Command::new("open").arg("-R").arg(&target).spawn().map(|_| ()).map_err(text);
+    #[cfg(not(any(windows, target_os = "macos")))]
     launch(target.parent().unwrap_or(&target))
 }
 
@@ -350,7 +396,7 @@ fn open_external(url: String) -> R<()> {
 
 /// explorer.exe ouvre un dossier quand l'adresse contient « ? » : on passe par le gestionnaire d'adresses.
 pub fn open_url(url: &str) -> R<()> {
-    let mut command = if cfg!(windows) { let mut c = std::process::Command::new("rundll32"); c.arg("url.dll,FileProtocolHandler"); c } else { std::process::Command::new("xdg-open") };
+    let mut command = if cfg!(windows) { let mut c = std::process::Command::new("rundll32"); c.arg("url.dll,FileProtocolHandler"); c } else { std::process::Command::new(OPENER) };
     command.arg(url).spawn().map(|_| ()).map_err(text)
 }
 
@@ -381,8 +427,25 @@ fn purge_plain(app: AppHandle, external: State<files::External>, p: String) -> R
     Ok(())
 }
 
+/// Sous macOS, « Quitter » doit fermer la fenêtre normalement pour que le cours soit enregistré.
+#[cfg(target_os = "macos")]
+fn mac_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem as P, Submenu};
+    let quit = MenuItem::with_id(app, "quit", "Quitter Skript Draft", true, Some("Cmd+Q"))?;
+    let first = Submenu::with_items(app, "Skript Draft", true, &[&P::about(app, None, None)?, &P::separator(app)?, &P::hide(app, None)?, &quit])?;
+    let edit = Submenu::with_items(app, "Édition", true, &[&P::undo(app, None)?, &P::redo(app, None)?, &P::separator(app)?, &P::cut(app, None)?, &P::copy(app, None)?, &P::paste(app, None)?, &P::select_all(app, None)?])?;
+    Menu::with_items(app, &[&first, &edit])
+}
+
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(mac_menu).on_menu_event(|app, event| {
+        if event.id() == "quit" {
+            match app.get_webview_window("main") { Some(w) => { let _ = w.close(); } None => app.exit(0) }
+        }
+    });
+    let app = builder
         // une seule fenêtre : un second lancement ouvre son cours dans la première
         .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
             let Some(w) = app.get_webview_window("main") else { return };
@@ -398,13 +461,16 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        // taille et position de la fenêtre mémorisées d'un lancement à l'autre
+        .plugin(tauri_plugin_window_state::Builder::default().with_denylist(&["capture"]).build())
         .manage(courses::Courses::default())
         .manage(files::External::default())
         .manage(import::ImportRoot::default())
         .manage(capture::Capture::default())
         .invoke_handler(tauri::generate_handler![list_library, create_folder, create_chapter, rename, move_path, set_order, trash_path, set_folder_meta,
             read_file, write_file, get_settings, set_settings, templates_list, template_read, template_save, template_delete, app_info, storage_info, purge_plain, sync::sync_list, sync::sync_send, sync::sync_receive, sync::share_list, bug::send_bug, import::import_pick, import::import_check, import::import_end, import::pick_background, set_active, create_classeur, update_classeur, delete_classeur, reveal, open_path, open_external, fullscreen, capture::capture_region, capture::capture_image, capture::capture_done, ai::ai_has_key, ai::ai_set_key, ai::ai_chat, ai::ai_models, ai::ai_transcribe, ai::ai_has_groq, pending_open, fonts::fonts_list, fonts::fonts_pick, fonts::fonts_read, fonts::fonts_remove, fonts::spell_dict, storage_choose, storage_set, storage_open, sync_info, find_backups, restore_backup, backup_file, files::save_dialog, files::read_importable, files::open_dialog, close_ready, update::check_update, export::export_pdf, export::print_page, update::open_download, update::app_status,
-            account_commands::account_login, account_commands::account_refresh, account_commands::account_email, account_commands::account_logout, account_commands::account_password])
+            account_commands::account_login, account_commands::account_refresh, account_commands::account_email, account_commands::account_logout, account_commands::account_password,
+            account_commands::account_username, migration_status, migration_keep, migration_run])
         .on_window_event(|window, event| {
             if window.label() == "capture" {
                 // fenêtre fermée sans sélection : on libère l'appel en attente
@@ -420,10 +486,23 @@ fn main() {
             }
         })
         .setup(|app| {
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::default()).title("Skript Draft").inner_size(1280.0, 800.0).maximized(true)
+            legacy::adopt_settings(&app.path().data_dir()?);
+            // agrandie au tout premier lancement, ensuite comme elle a été laissée
+            let first_launch = !app.path().app_config_dir()?.join(".window-state.json").exists();
+            WebviewWindowBuilder::new(app, "main", WebviewUrl::default()).title("Skript Draft").inner_size(1280.0, 800.0).maximized(first_launch)
                 .initialization_script(include_str!("bridge.js")).disable_drag_drop_handler().build()?;
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("démarrage impossible");
+    app.run(|_app, _event| {
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Opened { urls } = _event {
+            if let Some(p) = urls.iter().filter_map(|u| u.to_file_path().ok()).next() {
+                _app.state::<files::External>().0.lock().unwrap().insert(p.clone());
+                *OPENED.lock().unwrap_or_else(|e| e.into_inner()) = Some(p.to_string_lossy().into_owned());
+                if let Some(w) = _app.get_webview_window("main") { let _ = w.eval(&format!("window.__skriptOpen?.({})", json!(p))); }
+            }
+        }
+    });
 }

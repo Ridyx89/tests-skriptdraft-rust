@@ -1,8 +1,8 @@
 {
   "productName": "Skript Draft",
-  "version": "1.5.1-beta.1",
+  "version": "1.5.1-beta.2",
   "identifier": "fr.joshua.skript",
   "build": { "beforeDevCommand": "npm run dev", "devUrl": "http://localhost:5173", "beforeBuildCommand": "npm run build", "frontendDist": "../dist" },
   "app": { "withGlobalTauri": true, "windows": [], "security": { "csp": null } },
-  "bundle": { "active": true, "targets": ["nsis"], "windows": { "nsis": { "installerIcon": "icons/icon.ico", "uninstallerIcon": "icons/icon.ico", "sidebarImage": "icons/sidebar.bmp", "headerImage": "icons/header.bmp", "languages": ["French", "English", "Spanish"], "displayLanguageSelector": true } }, "fileAssociations": [{ "ext": ["skdt", "cahier"], "name": "Cours Skript Draft" }], "icon": ["icons/icon.png", "icons/icon.ico"] }
+  "bundle": { "active": true, "targets": ["nsis", "app", "dmg", "deb", "appimage"], "category": "Education", "macOS": { "signingIdentity": "-" }, "linux": { "deb": { "depends": [] } }, "windows": { "nsis": { "installerIcon": "icons/icon.ico", "uninstallerIcon": "icons/icon.ico", "sidebarImage": "icons/sidebar.bmp", "headerImage": "icons/header.bmp", "languages": ["French", "English", "Spanish"], "displayLanguageSelector": true } }, "fileAssociations": [{ "ext": ["skdt", "cahier"], "name": "Cours Skript Draft" }], "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.png", "icons/icon.ico", "icons/icon.icns"] }
 }

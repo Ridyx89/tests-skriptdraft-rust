@@ -20,7 +20,13 @@
     dropped.delete(key);
     const [, base, ext = ''] = /^(.*?)(?:\.([^.]*))?$/.exec(f.name);
     const e = ext.toLowerCase();
-    if (e === 'skdt' || e === 'cahier') throw new Error('Glisser un cours n’est pas encore possible : utilise « Ouvrir ».');
+    // un cours déposé est copié dans le classeur actif (la fenêtre ne donne pas le chemin d'origine)
+    if (e === 'skdt' || e === 'cahier') {
+      let content;
+      try { content = JSON.parse(await f.text()); } catch (_) { throw new Error('Ce cours est illisible.'); }
+      const path = await call('create_chapter', { parent: null, name: base, content });
+      return { path, kind: 'cahier', name: base };
+    }
     if (e === 'docx' || e === 'pdf') return { path: key, kind: e, name: base, data: await f.arrayBuffer() };
     return { path: key, kind: e === 'txt' ? 'txt' : 'md', name: base, data: await f.text() };
   }
@@ -54,11 +60,14 @@
     openExternal: (url) => call('open_external', { url }),
     toggleFullscreen: () => call('fullscreen'),
     editExec: async (cmd) => { if (['cut', 'copy', 'paste', 'selectAll', 'undo', 'redo', 'pasteAndMatchStyle'].includes(cmd)) document.execCommand(cmd); },
-    migrationStatus: async () => ({ needed: false }),
+    migrationStatus: () => call('migration_status'),
+    migrationKeep: () => call('migration_keep'),
+    migrationRun: () => call('migration_run'),
     sendBug: (b) => call('send_bug', b),
     appStatus: () => call('app_status'),
     accountLogin: (code) => call('account_login', { code }),
     accountEmail: () => call('account_email'),
+    accountUsername: () => call('account_username'),
     accountPassword: (email, password, username) => call('account_password', { email, password, username }),
     accountLogout: () => call('account_logout'),
     syncList: () => call('sync_list'),

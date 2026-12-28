@@ -34,6 +34,22 @@ pub async fn fonts_list() -> Vec<String> {
             }
         }
     }
+    #[cfg(target_os = "linux")]
+    if let Ok(reply) = std::process::Command::new("fc-list").args([":", "family"]).output() {
+        out.extend(String::from_utf8_lossy(&reply.stdout).lines().filter_map(|l| l.split(',').next()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()));
+    }
+    #[cfg(target_os = "macos")]
+    for folder in [Some(PathBuf::from("/System/Library/Fonts")), Some(PathBuf::from("/Library/Fonts")), std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Fonts"))].into_iter().flatten() {
+        for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+            let path = entry.path();
+            // le nom du fichier sans la graisse (« Avenir-Bold » → « Avenir »)
+            if !["ttf", "otf", "ttc"].contains(&extension(&path).as_str()) { continue; }
+            let name = path.file_stem().unwrap_or_default().to_string_lossy().split('-').next().unwrap_or_default().trim().to_string();
+            if !name.is_empty() && !name.starts_with('.') { out.push(name); }
+        }
+    }
+    out.sort();
+    out.dedup();
     out
 }
 

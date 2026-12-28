@@ -1,7 +1,18 @@
 //! file:exportPdf et file:print. Le PDF passe par Page.printToPDF, avec les mêmes options qu'Electron.
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::WebviewWindow;
+#[cfg(windows)]
+use tauri::{AppHandle, Manager};
+#[cfg(windows)]
 use tauri_plugin_dialog::DialogExt;
 
+/// macOS et Linux : la fenêtre d'impression du système propose « Enregistrer au format PDF ».
+#[cfg(not(windows))]
+#[tauri::command]
+pub async fn export_pdf(window: WebviewWindow) -> Result<Option<String>, String> {
+    window.print().map(|_| None).map_err(|e| e.to_string())
+}
+
+#[cfg(windows)]
 #[tauri::command]
 pub async fn export_pdf(app: AppHandle, window: WebviewWindow, name: Option<String>) -> Result<Option<String>, String> {
     let base = crate::library::safe_name(name.as_deref().unwrap_or(""));
@@ -11,8 +22,7 @@ pub async fn export_pdf(app: AppHandle, window: WebviewWindow, name: Option<Stri
     let Some(target) = dialog.blocking_save_file() else { return Ok(None) };
     let target = target.into_path().map_err(|e| e.to_string())?;
     std::fs::write(&target, render(&window)?).map_err(|e| e.to_string())?;
-    let program = if cfg!(windows) { "explorer" } else { "xdg-open" };
-    let _ = std::process::Command::new(program).arg(&target).spawn();
+    let _ = std::process::Command::new(crate::OPENER).arg(&target).spawn();
     Ok(Some(target.to_string_lossy().into_owned()))
 }
 
@@ -46,6 +56,3 @@ fn render(window: &WebviewWindow) -> Result<Vec<u8>, String> {
     let value: serde_json::Value = serde_json::from_str(&json).map_err(|e| e.to_string())?;
     base64::engine::general_purpose::STANDARD.decode(value["data"].as_str().ok_or("PDF vide")?).map_err(|e| e.to_string())
 }
-
-#[cfg(not(windows))]
-fn render(_: &WebviewWindow) -> Result<Vec<u8>, String> { Err("Export PDF disponible sous Windows".into()) }

@@ -118,6 +118,35 @@ export function sampleCurve(f, cfg, W, H) {
   return segs;
 }
 
+/** Coupe une courbe aux bords haut et bas du repère. Un simple masque ne suffit pas : les points cachés
+ *  comptaient encore dans la taille du dessin et laissaient un grand vide au-dessus de la courbe. */
+export function clipToRange(seg, ymin, ymax) {
+  const out = [];
+  let cur = [];
+  const flush = () => { if (cur.length > 1) out.push(cur); cur = []; };
+  for (let i = 1; i < seg.length; i++) {
+    const [x1, y1] = seg[i - 1];
+    const [x2, y2] = seg[i];
+    let t0 = 0;
+    let t1 = 1;
+    if (y1 === y2) {
+      if (y1 < ymin || y1 > ymax) { flush(); continue; }
+    } else {
+      const a = (ymin - y1) / (y2 - y1);
+      const b = (ymax - y1) / (y2 - y1);
+      t0 = Math.max(0, Math.min(a, b));
+      t1 = Math.min(1, Math.max(a, b));
+      if (t0 > t1) { flush(); continue; }
+    }
+    const at = (t) => [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t];
+    if (t0 > 0 || !cur.length) { flush(); cur.push(at(t0)); }
+    cur.push(at(t1));
+    if (t1 < 1) flush();
+  }
+  flush();
+  return out;
+}
+
 export function plotMarkup(s) {
   const cfg = { ...DEFAULT_PLOT, ...(s.cfg || {}) };
   const x0 = Math.min(s.x1, s.x2), y0 = Math.min(s.y1, s.y2);
@@ -162,8 +191,8 @@ export function plotMarkup(s) {
     let f;
     try { f = compileExpr(ex); } catch (_) { return; }
     const col = (cfg.colors && cfg.colors[idx]) || PLOT_COLORS[idx % 4];
-    for (const seg of sampleCurve(f, c, pw, ph)) {
-      const d = seg.map((p, k) => `${k ? 'L' : 'M'}${num(sx(p[0]))} ${num(Math.max(y0 - 2000, Math.min(y0 + 2000 + h, sy(p[1]))))}`).join(' ');
+    for (const seg of sampleCurve(f, c, pw, ph).flatMap((part) => clipToRange(part, ymin, ymax))) {
+      const d = seg.map((p, k) => `${k ? 'L' : 'M'}${num(sx(p[0]))} ${num(sy(p[1]))}`).join(' ');
       g += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${Math.max(1.6, (s.sw || 3) * 0.7)}" stroke-linejoin="round" stroke-linecap="round"/>`;
     }
   });
